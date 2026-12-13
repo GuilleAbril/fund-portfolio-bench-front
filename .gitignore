@@ -1,0 +1,17 @@
+# Node
+node_modules/
+dist/
+*.local
+*.tsbuildinfo
+
+# Firebase / secretos
+.firebase/
+firebase-debug*.log
+.env
+*service-account*.json
+
+# Personal
+notas/
+.claude/settings.local.json
+.DS_Store
+Thumbs.db

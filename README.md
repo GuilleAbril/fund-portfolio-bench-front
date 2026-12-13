@@ -1,0 +1,53 @@
+# Fund Portfolio Bench — solo frontend
+
+Web estática para comparar fondos de inversión y carteras de fondos. No hay servidor: el
+navegador descarga los datos de los fondos elegidos, calcula y dibuja.
+
+Misma web que [fund-portfolio-bench](https://github.com/GuilleAbril/fund-portfolio-bench),
+que hace los cálculos en un backend.
+
+## En local
+
+Requisito: Node 24. Los datos se preparan antes con
+[fund-portfolio-bench-transform](https://github.com/GuilleAbril/fund-portfolio-bench-transform),
+clonado al lado de este repo.
+
+```bash
+cd web
+npm install       # la primera vez
+npm run dev       # http://localhost:5173
+npm test
+npm run build     # comprueba tipos y genera dist/
+```
+
+### Qué datos usa
+
+| Datos | Cómo |
+| ----- | ---- |
+| Muestra (por defecto) | `../fund-portfolio-bench-transform/data/web` |
+| Todos los fondos | Copiar `web/.env.example` a `web/.env.local` y descomentar `DATA_DIR` |
+
+| Variable (`web/`) | Para qué |
+| ----------------- | -------- |
+| `DATA_DIR` | Carpeta que se sirve en local en `/data`, relativa a `web/` |
+| `VITE_DATA_URL` | URL de los datos publicados. Obligatoria en el build que se publique |
+
+Los datos no van a git ni entran en `dist/`: se publican aparte.
+
+## Formato de los datos
+
+```
+version.json                  {"version": "<v>"}
+<v>/catalog.json              [{"isin", "name", "start_date", "end_date"}, …], por nombre
+<v>/featured.json             ISIN destacados, en orden
+<v>/funds/<ISIN>.json         {"isin", "start": "YYYY-MM-DD", "gaps": [0, 1, 3, …], "tr": […]}
+<v>/plantilla_carteras.xlsx
+```
+
+`gaps` son los días naturales desde la observación anterior; `tr`, un índice de
+rentabilidad total (no un retorno diario).
+
+## Tests
+
+Comparan los cálculos y la importación con resultados del backend de `fund-portfolio-bench`
+sobre datos sintéticos. Cómo regenerarlos: `web/tests/reference/generate.py`.
