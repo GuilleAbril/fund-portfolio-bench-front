@@ -71,10 +71,13 @@ producto, con facturación). Paso a paso y relación con Google Cloud: `notas/fi
 - [x] Cálculo, interfaz e importación. 693 tests; mismos resultados que la web original con
       datos reales.
 - [x] Proyecto de Firebase y los dos sitios, probados con contenido de ejemplo.
-- [x] `firebase.json` de los dos sitios y workflows (2026-12-14). CI probado; `deploy.yml`, aún sin ejecutar.
+- [x] `firebase.json` de los dos sitios, CI y despliegue con aprobación.
 - [x] Acceso de GitHub a Firebase y environment `production`: `notas/firebase-hosting.md` §8.
 - [x] Datos publicados (2026-12-14, 3.346 fondos).
-- [ ] Publicar la web: merge `develop` -> `main` y aprobar.
-- [ ] Probar ya publicada: datos desde el otro sitio, descarga de la plantilla, móvil, otros
-      navegadores y un día de partido (bloqueos de IP en España).
-- [ ] Dominio: `fundportfoliobench.com` sigue en Cloud Run. No cambiarlo sin que el usuario lo pida.
+- [x] Web publicada y probada en Chrome de escritorio (2026-12-14): fondos, carteras, plantilla e importación.
+- [x] Vista de móvil: las tres pestañas caben en 360 px (en `develop`, falta publicarla).
+- [ ] Probar en un móvil real, en otros navegadores y un día de partido (bloqueos de IP en España).
+- [ ] Dominio (decisión del usuario, 2026-12-14): cuando todo lo anterior esté bien,
+      `fundportfoliobench.com` pasa a esta web y después se apaga Cloud Run, conservando el código
+      de `fund-portfolio-bench` por si se vuelve a esa arquitectura. Antes hay que ajustar el CORS
+      de los datos: hoy solo admite `web.app`. No empezar sin que el usuario lo pida.

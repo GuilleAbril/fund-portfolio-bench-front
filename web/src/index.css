@@ -97,7 +97,7 @@ input {
 }
 
 .fund-grid {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .portfolio-grid {
@@ -708,4 +708,33 @@ input {
   outline: 1px solid rgba(201, 160, 96, 0.55);
   outline-offset: 3px;
   border-radius: 4px;
+}
+
+/* --- Móvil --- */
+@media (max-width: 700px) {
+  .app {
+    padding: 1.2rem 1rem 3rem;
+  }
+
+  .fund-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .funds-table {
+    font-size: 0.76rem;
+  }
+
+  .funds-table td,
+  .funds-table .sort-btn {
+    padding: 0.5rem 0.25rem;
+  }
+
+  .funds-table th {
+    font-size: 0.68rem;
+    letter-spacing: 0;
+  }
+
+  .funds-table code {
+    font-size: 0.72rem;
+  }
 }
