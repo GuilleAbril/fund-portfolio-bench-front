@@ -71,9 +71,10 @@ producto, con facturación). Paso a paso y relación con Google Cloud: `notas/fi
 - [x] Cálculo, interfaz e importación. 693 tests; mismos resultados que la web original con
       datos reales.
 - [x] Proyecto de Firebase y los dos sitios, probados con contenido de ejemplo.
-- [x] `firebase.json` de los dos sitios, probado en local, y workflows, aún sin ejecutar (2026-12-14).
-- [ ] Acceso de GitHub a Firebase y environment `production`: `notas/firebase-hosting.md` §8.
-- [ ] Publicar los datos (ver `fund-portfolio-bench-transform`) y la web.
+- [x] `firebase.json` de los dos sitios y workflows (2026-12-14). CI probado; `deploy.yml`, aún sin ejecutar.
+- [x] Acceso de GitHub a Firebase y environment `production`: `notas/firebase-hosting.md` §8.
+- [x] Datos publicados (2026-12-14, 3.346 fondos).
+- [ ] Publicar la web: merge `develop` -> `main` y aprobar.
 - [ ] Probar ya publicada: datos desde el otro sitio, descarga de la plantilla, móvil, otros
       navegadores y un día de partido (bloqueos de IP en España).
 - [ ] Dominio: `fundportfoliobench.com` sigue en Cloud Run. No cambiarlo sin que el usuario lo pida.
