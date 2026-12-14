@@ -12,6 +12,7 @@ import {
 import type { ChartSeries } from "../types";
 import { formatPct, formatPctValue } from "../utils/format";
 import { formatTimeTick, timeTicks } from "../utils/timeAxis";
+import { MetricsTable } from "./MetricsTable";
 
 const COLORS = [
   "#4f8ff7", "#22c55e", "#f59e0b", "#ef4444", "#a855f7",
@@ -149,6 +150,8 @@ export function ComparisonChart({ series, title }: Props) {
           ))}
         </LineChart>
       </ResponsiveContainer>
+
+      <MetricsTable series={series} colors={COLORS} />
     </div>
   );
 }

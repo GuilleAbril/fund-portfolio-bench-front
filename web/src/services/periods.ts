@@ -1,5 +1,6 @@
 /** Periodos, rentabilidad y muestreo: común a la comparación de fondos y de carteras. */
 import type { ComparedSeries, Period } from "../types";
+import { riskMetrics } from "./risk";
 
 const MS_PER_DAY = 86_400_000;
 const DAYS_PER_YEAR = 365.25;
@@ -77,7 +78,7 @@ function sampledIndexes(first: number, last: number): number[] {
 }
 
 /**
- * Recorta la serie al periodo y calcula su rentabilidad sobre la primera
+ * Recorta la serie al periodo y calcula su riesgo y su rentabilidad sobre la primera
  * observación: CAGR si abarca un año o más; si no, la simple del periodo.
  * `null` si quedan menos de 2 observaciones.
  */
@@ -101,5 +102,6 @@ export function measure({ days, values }: Series, window: Window): ComparedSerie
     annualized,
     period_from: toIso(days[first]),
     period_to: toIso(days[last]),
+    metrics: riskMetrics(values, first, last),
   };
 }

@@ -28,12 +28,21 @@ export interface SeriesPoint {
   value: number;
 }
 
+/** Riesgo en el periodo, en fracción (0,1 = 10 %). `null` = no se puede calcular. */
+export interface RiskMetrics {
+  volatility: number | null;
+  max_drawdown: number;
+  sharpe: number | null;
+  sortino: number | null;
+}
+
 export interface ComparedSeries {
   points: SeriesPoint[];
   return_pct: number;
   annualized: boolean;
   period_from: string;
   period_to: string;
+  metrics: RiskMetrics;
 }
 
 export interface FundSeries extends ComparedSeries {
@@ -68,6 +77,7 @@ export interface ChartSeries {
   points: SeriesPoint[];
   returnPct: number;
   annualized: boolean;
+  metrics: RiskMetrics;
 }
 
 /** Importación de carteras desde .xlsx / .csv o celdas pegadas. */

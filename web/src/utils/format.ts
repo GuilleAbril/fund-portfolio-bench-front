@@ -1,6 +1,12 @@
-/** Formatea una fracción (0.0101) como porcentaje en español ("1,01 %"). */
-export function formatPct(fraction: number): string {
+/** Formatea una fracción (0.0101) como porcentaje en español ("1,01 %"); sin dato, "—". */
+export function formatPct(fraction: number | null): string {
+  if (fraction === null) return "—";
   return `${(fraction * 100).toFixed(2).replace(".", ",")} %`;
+}
+
+/** Formatea un ratio con dos decimales ("0,85"); sin dato, "—". */
+export function formatRatio(value: number | null): string {
+  return value === null ? "—" : value.toFixed(2).replace(".", ",");
 }
 
 /** Formatea un valor ya expresado en porcentaje ("8,34 %"). */

@@ -132,6 +132,7 @@ export function ComparePortfoliosTab() {
       points: serie.points,
       returnPct: serie.return_pct,
       annualized: serie.annualized,
+      metrics: serie.metrics,
     })) ?? [];
 
   return (

@@ -32,7 +32,7 @@ export interface Case {
   expected: {
     resolved_from: string | null;
     resolved_to: string | null;
-    series: (Omit<ComparedSeries, "points"> & {
+    series: (Omit<ComparedSeries, "points" | "metrics"> & {
       count: number;
       sum: number;
       points: [string, number][];

@@ -387,6 +387,53 @@ input {
   opacity: 0.85;
 }
 
+/* --- Métricas --- */
+.metrics {
+  margin-top: 1.2rem;
+}
+
+.metrics-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.metrics-table th,
+.metrics-table td {
+  padding: 0.5rem 0.7rem;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.metrics-table thead th {
+  color: var(--text-dim);
+  font-size: 0.76rem;
+  font-weight: 500;
+}
+
+.metrics-table th:first-child {
+  text-align: left;
+  white-space: normal;
+}
+
+.metrics-table tbody th {
+  font-weight: 500;
+}
+
+.metrics-table .legend-swatch {
+  display: inline-block;
+  margin-right: 0.5rem;
+  vertical-align: middle;
+}
+
+.metrics-note {
+  margin: 0.6rem 0 0;
+  color: var(--text-dim);
+  font-size: 0.74rem;
+}
+
 /* --- Portfolios --- */
 .portfolio-col {
   display: flex;
@@ -736,5 +783,52 @@ input {
 
   .funds-table code {
     font-size: 0.72rem;
+  }
+
+  .chart-card {
+    padding: 1rem 0.8rem 1.2rem;
+  }
+
+  /* Cada serie, en un bloque: el nombre arriba y las métricas debajo con su etiqueta. */
+  .metrics-table thead {
+    display: none;
+  }
+
+  .metrics-table,
+  .metrics-table tbody {
+    display: block;
+  }
+
+  .metrics-table tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem 0.6rem;
+    padding: 0.8rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .metrics-table tbody th {
+    grid-column: 1 / -1;
+  }
+
+  .metrics-table tbody th,
+  .metrics-table td {
+    padding: 0;
+    border: none;
+    text-align: left;
+  }
+
+  .metrics-table td {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.15rem;
+  }
+
+  .metrics-table td::before {
+    content: attr(data-label);
+    color: var(--text-dim);
+    font-size: 0.7rem;
+    white-space: normal;
   }
 }

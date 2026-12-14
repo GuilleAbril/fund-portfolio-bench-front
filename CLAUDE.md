@@ -26,6 +26,7 @@ web/src/
   api/client.ts         Lo que usan los componentes: datos + cálculo
   services/             Funciones puras, sin React
     periods.ts          Periodos, rentabilidad (CAGR / periodo) y reducción de puntos
+    risk.ts             Volatilidad, max drawdown, Sharpe y Sortino del periodo
     comparison.ts       Comparación de fondos
     portfolio.ts        Simulación de carteras con rebalanceo
     portfolioImport.ts  Importar carteras (.xlsx, .csv o pegado)
@@ -48,6 +49,13 @@ Debe dar lo mismo que el backend de `fund-portfolio-bench`. Lo que es fácil rom
 - El rebalanceo se aplica después del rendimiento del día en que cambia el mes, trimestre o año.
 - Un fondo repetido en una cartera suma sus pesos (el backend daba error).
 
+Métricas de la tabla bajo el gráfico (pedidas por el usuario, 2026-12-14; la web original no las tiene):
+
+- Retornos diarios del periodo, con todos los datos y no solo los puntos dibujados; 252 días/año.
+- Volatilidad y max drawdown, iguales que `metrics.py` del backend. Sharpe y Sortino, **no**: aquí el
+  retorno es la media aritmética × 252 y el Sortino usa la desviación a la baja estándar (los días
+  sin pérdida cuentan como 0). Tipo libre de riesgo: 0 %.
+
 ## Despliegue (Firebase Hosting)
 
 Proyecto de Google propio, en el plan gratuito y **sin facturación**: al pasarse de la cuota
@@ -68,14 +76,15 @@ producto, con facturación). Paso a paso y relación con Google Cloud: `notas/fi
 
 ## Estado (2026-12-14)
 
-- [x] Cálculo, interfaz e importación. 693 tests; mismos resultados que la web original con
+- [x] Cálculo, interfaz e importación. 700 tests; mismos resultados que la web original con
       datos reales.
 - [x] Proyecto de Firebase y los dos sitios, probados con contenido de ejemplo.
 - [x] `firebase.json` de los dos sitios, CI y despliegue con aprobación.
 - [x] Acceso de GitHub a Firebase y environment `production`: `notas/firebase-hosting.md` §8.
 - [x] Datos publicados (2026-12-14, 3.346 fondos).
 - [x] Web publicada y probada en Chrome de escritorio (2026-12-14): fondos, carteras, plantilla e importación.
-- [x] Vista de móvil: las tres pestañas caben en 360 px (en `develop`, falta publicarla).
+- [x] Vista de móvil: las tres pestañas caben en 360 px (publicada).
+- [x] Tabla de métricas bajo el gráfico, en fondos y carteras (publicada).
 - [ ] Probar en un móvil real, en otros navegadores y un día de partido (bloqueos de IP en España).
 - [ ] Dominio (decisión del usuario, 2026-12-14): cuando todo lo anterior esté bien,
       `fundportfoliobench.com` pasa a esta web y después se apaga Cloud Run, conservando el código
