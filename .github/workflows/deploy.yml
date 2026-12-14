@@ -1,0 +1,66 @@
+# Publica la web en Firebase Hosting desde main, con aprobación manual
+# (environment "production"). Los datos van a otro sitio y no se tocan aquí.
+# Entra en Google sin claves guardadas (Workload Identity Federation).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # botón "Run workflow" (p. ej. para redesplegar)
+
+permissions:
+  contents: read
+
+# Un despliegue cada vez; uno nuevo no cancela el que está en marcha.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  SITE_URL: https://fund-portfolio-bench-web.web.app
+  VITE_DATA_URL: https://fund-portfolio-bench-datos.web.app
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://fund-portfolio-bench-web.web.app
+    permissions:
+      contents: read
+      id-token: write # token OIDC para Workload Identity Federation
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Construir la web
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+
+      - name: Publicar
+        run: >-
+          npx --yes firebase-tools@15.39.0 deploy --only hosting --non-interactive
+          --message "$GITHUB_SHA"
+
+      - name: Comprobar que se sirve la versión nueva
+        run: |
+          for i in 1 2 3 4 5 6; do
+            curl -fsS "$SITE_URL/" | cmp - web/dist/index.html && exit 0
+            sleep 5
+          done
+          exit 1

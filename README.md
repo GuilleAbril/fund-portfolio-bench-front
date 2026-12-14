@@ -47,6 +47,14 @@ version.json                  {"version": "<v>"}
 `gaps` son los días naturales desde la observación anterior; `tr`, un índice de
 rentabilidad total (no un retorno diario).
 
+## Publicar
+
+Firebase Hosting, en dos sitios: uno para la web y otro para los datos.
+
+- **Web:** cada push a `main` pasa los tests y, tras la aprobación en GitHub, la publica
+  (`.github/workflows/deploy.yml`).
+- **Datos:** desde `fund-portfolio-bench-transform`. Publicarlos antes que la web.
+
 ## Tests
 
 Comparan los cálculos y la importación con resultados del backend de `fund-portfolio-bench`

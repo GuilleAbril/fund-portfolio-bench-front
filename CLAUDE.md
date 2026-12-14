@@ -33,6 +33,8 @@ web/src/
     rounding.ts         Redondeo igual al de Python
   components/, utils/   Interfaz, igual que en la web original
 web/tests/reference/    Resultados de referencia del backend (datos sintéticos) y su generador
+firebase.json           Sitio de la web y caché
+.github/workflows/      ci.yml (tests y build) y deploy.yml (publica desde main, con aprobación)
 ```
 
 ## Cálculo
@@ -56,15 +58,21 @@ Proyecto de Google propio, en el plan gratuito y **sin facturación**: al pasars
 | `fund-portfolio-bench-web` | `web/dist` | GitHub Actions desde `main`, con aprobación |
 | `fund-portfolio-bench-datos` | Los JSON | A mano, desde `fund-portfolio-bench-transform` |
 
+- Los datos solo aceptan peticiones desde `https://fund-portfolio-bench-web.web.app` (CORS). Con otro
+  dominio, cambiarlo en el `firebase.json` de `transform` y en `SITE_URL` de `deploy.yml`.
+- Caché de una semana y no indefinida: las cabeceras se aplican también a los 404.
+- El emulador de Firebase en Windows ignora `headers` (firebase-tools 15.39): no sirve para probar CORS.
+
 No usar `firebase init` (sobrescribe la configuración) ni Firebase App Hosting (es otro
 producto, con facturación). Paso a paso y relación con Google Cloud: `notas/firebase-hosting.md`.
 
-## Estado (2026-12-13)
+## Estado (2026-12-14)
 
 - [x] Cálculo, interfaz e importación. 693 tests; mismos resultados que la web original con
       datos reales.
 - [x] Proyecto de Firebase y los dos sitios, probados con contenido de ejemplo.
-- [ ] `firebase.json` de la web y workflows de GitHub Actions (tests y despliegue con aprobación).
+- [x] `firebase.json` de los dos sitios, probado en local, y workflows, aún sin ejecutar (2026-12-14).
+- [ ] Acceso de GitHub a Firebase y environment `production`: `notas/firebase-hosting.md` §8.
 - [ ] Publicar los datos (ver `fund-portfolio-bench-transform`) y la web.
 - [ ] Probar ya publicada: datos desde el otro sitio, descarga de la plantilla, móvil, otros
       navegadores y un día de partido (bloqueos de IP en España).
