@@ -66,15 +66,17 @@ Proyecto de Google propio, en el plan gratuito y **sin facturación**: al pasars
 | `fund-portfolio-bench-web` | `web/dist` | GitHub Actions desde `main`, con aprobación |
 | `fund-portfolio-bench-datos` | Los JSON | A mano, desde `fund-portfolio-bench-transform` |
 
-- Los datos solo aceptan peticiones desde `https://fund-portfolio-bench-web.web.app` (CORS). Con otro
-  dominio, cambiarlo en el `firebase.json` de `transform` y en `SITE_URL` de `deploy.yml`.
+- Los datos aceptan peticiones desde cualquier web (CORS `*`), para que funcionen a la vez `web.app` y
+  el dominio propio: Firebase solo permite un valor fijo. A cambio, otra web podría gastar la cuota.
+- Dominio propio: registros DNS para apuntar aquí o volver a Cloud Run, en `DEPLOY.md` §8 de
+  `fund-portfolio-bench`. Proceso y certificados: `notas/firebase-hosting.md` §9.
 - Caché de una semana y no indefinida: las cabeceras se aplican también a los 404.
 - El emulador de Firebase en Windows ignora `headers` (firebase-tools 15.39): no sirve para probar CORS.
 
 No usar `firebase init` (sobrescribe la configuración) ni Firebase App Hosting (es otro
 producto, con facturación). Paso a paso y relación con Google Cloud: `notas/firebase-hosting.md`.
 
-## Estado (2026-12-14)
+## Estado (2026-12-15)
 
 - [x] Cálculo, interfaz e importación. 700 tests; mismos resultados que la web original con
       datos reales.
@@ -86,7 +88,7 @@ producto, con facturación). Paso a paso y relación con Google Cloud: `notas/fi
 - [x] Vista de móvil: las tres pestañas caben en 360 px (publicada).
 - [x] Tabla de métricas bajo el gráfico, en fondos y carteras (publicada).
 - [ ] Probar en un móvil real, en otros navegadores y un día de partido (bloqueos de IP en España).
-- [ ] Dominio (decisión del usuario, 2026-12-14): cuando todo lo anterior esté bien,
-      `fundportfoliobench.com` pasa a esta web y después se apaga Cloud Run, conservando el código
-      de `fund-portfolio-bench` por si se vuelve a esa arquitectura. Antes hay que ajustar el CORS
-      de los datos: hoy solo admite `web.app`. No empezar sin que el usuario lo pida.
+- [x] Dominio (decisión del usuario, 2026-12-14): `fundportfoliobench.com` y `www` apuntan aquí desde
+      el 2026-12-15. Comprobados los dos: certificado de Firebase, fondos y datos con CORS.
+- [ ] Tras unos días bien, decidir si se apaga Cloud Run. Sigue encendido, con sus domain mappings,
+      por si hay que volver: apagarlo solo cuando el usuario lo pida.

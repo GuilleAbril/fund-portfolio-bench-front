@@ -1,5 +1,7 @@
 # Fund Portfolio Bench — solo frontend
 
+**Web publicada:** <https://fundportfoliobench.com> (también en <https://fund-portfolio-bench-web.web.app>)
+
 Web estática para comparar fondos de inversión y carteras de fondos. No hay servidor: el
 navegador descarga los datos de los fondos elegidos, calcula y dibuja.
 
