@@ -93,6 +93,10 @@ export async function refreshCatalog(): Promise<Fund[]> {
   return loadCatalog();
 }
 
+/** Días sin datos nuevos a partir de los cuales un fondo deja de estar entre los destacados. */
+const FEATURED_MAX_AGE_DAYS = 30;
+
+/** Destacados, sin los que han dejado de tener datos (fondos fusionados o liquidados). */
 export function loadFeatured(): Promise<Fund[]> {
   return withVersion(async (v) => {
     const [funds, isins] = await Promise.all([
@@ -100,7 +104,11 @@ export function loadFeatured(): Promise<Fund[]> {
       getJson<string[]>(`${v}/featured.json`),
     ]);
     const byIsin = new Map(funds.map((fund) => [fund.isin, fund]));
-    return isins.flatMap((isin) => byIsin.get(isin) ?? []);
+    const lastDays = funds.flatMap(({ end_date }) => (end_date ? toDay(end_date) : []));
+    const oldest = lastDays.reduce((a, b) => Math.max(a, b), 0) - FEATURED_MAX_AGE_DAYS;
+    return isins
+      .flatMap((isin) => byIsin.get(isin) ?? [])
+      .filter(({ end_date }) => !end_date || toDay(end_date) >= oldest);
   });
 }
 

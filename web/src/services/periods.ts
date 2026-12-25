@@ -1,6 +1,7 @@
 /** Periodos, rentabilidad y muestreo: común a la comparación de fondos y de carteras. */
 import type { ComparedSeries, Period } from "../types";
 import { riskMetrics } from "./risk";
+import { yearlyReturns } from "./years";
 
 const MS_PER_DAY = 86_400_000;
 const DAYS_PER_YEAR = 365.25;
@@ -77,17 +78,24 @@ function sampledIndexes(first: number, last: number): number[] {
   return indexes;
 }
 
+/** Primera y última posición de la serie dentro del periodo; `null` si hay menos de 2. */
+export function windowBounds(days: ArrayLike<number>, window: Window): [number, number] | null {
+  let first = 0;
+  let last = days.length - 1;
+  if (window.from !== null) while (first <= last && days[first] < window.from) first++;
+  while (last >= first && days[last] > window.to) last--;
+  return last - first < 1 ? null : [first, last];
+}
+
 /**
  * Recorta la serie al periodo y calcula su riesgo y su rentabilidad sobre la primera
  * observación: CAGR si abarca un año o más; si no, la simple del periodo.
  * `null` si quedan menos de 2 observaciones.
  */
 export function measure({ days, values }: Series, window: Window): ComparedSeries | null {
-  let first = 0;
-  let last = days.length - 1;
-  if (window.from !== null) while (first <= last && days[first] < window.from) first++;
-  while (last >= first && days[last] > window.to) last--;
-  if (last - first < 1) return null;
+  const bounds = windowBounds(days, window);
+  if (!bounds) return null;
+  const [first, last] = bounds;
 
   const base = values[first];
   const growth = values[last] / base;
@@ -99,9 +107,11 @@ export function measure({ days, values }: Series, window: Window): ComparedSerie
       value: (values[i] / base - 1) * 100,
     })),
     return_pct: (annualized ? growth ** (1 / years) : growth) - 1,
+    total_return: growth - 1,
     annualized,
     period_from: toIso(days[first]),
     period_to: toIso(days[last]),
     metrics: riskMetrics(values, first, last),
+    years: yearlyReturns({ days, values }, first, last),
   };
 }

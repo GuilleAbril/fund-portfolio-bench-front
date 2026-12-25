@@ -9,9 +9,14 @@ interface Props {
 
 const COLUMNS = [
   {
-    label: "CAGR / Rentab. periodo",
-    help: "Rentabilidad anualizada si el periodo abarca un año o más; si no, la del periodo.",
-    value: (s: ChartSeries) => formatPct(s.returnPct),
+    label: "Rentab. acumulada",
+    help: "Rentabilidad total de todo el periodo.",
+    value: (s: ChartSeries) => formatPct(s.totalReturn),
+  },
+  {
+    label: "Anualizada (CAGR)",
+    help: "Rentabilidad media por año. Solo si el periodo abarca un año o más.",
+    value: (s: ChartSeries) => formatPct(s.cagr),
   },
   {
     label: "Volatilidad",
@@ -70,7 +75,7 @@ export function MetricsTable({ series, colors }: Props) {
         </tbody>
       </table>
       <p className="metrics-note">
-        Con datos diarios del periodo elegido. Volatilidad y ratios anualizados; tipo libre de
+        Con datos diarios del periodo elegido. La anualizada solo sale a partir de un año. Volatilidad y ratios anualizados; tipo libre de
         riesgo: 0 %.
       </p>
     </div>

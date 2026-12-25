@@ -14,7 +14,7 @@ Uso, variables y formato de los datos: `README.md`.
 - Repo **público**: nada de datos, secretos, rutas personales ni cómo se obtienen los datos.
 - Ramas: se trabaja en `develop`; `main` será producción y desplegará la web. Commit, push,
   merge y despliegues, solo si el usuario lo pide.
-- Mismas funciones que la web original: sin añadir otras que no haya pedido. Coste ≈ 0 €.
+- Sin añadir funciones que el usuario no haya pedido. Coste ≈ 0 €.
 - Documentación en español y corta; tutoriales y detalle, en `notas/` (gitignored).
 
 ## Estructura
@@ -23,16 +23,22 @@ Uso, variables y formato de los datos: `README.md`.
 web/src/
   data/store.ts         Lee los ficheros de datos. Si se publica otra versión con la web abierta,
                         un 404 hace releer version.json y reintentar una vez
+  data/savedPortfolios.ts  Carteras guardadas en localStorage
+  data/examples.ts      Fondos y carteras de «Ver ejemplo»
   api/client.ts         Lo que usan los componentes: datos + cálculo
   services/             Funciones puras, sin React
     periods.ts          Periodos, rentabilidad (CAGR / periodo) y reducción de puntos
     risk.ts             Volatilidad, max drawdown, Sharpe y Sortino del periodo
+    years.ts            Rentabilidad por años naturales
+    comparability.ts    Series que no acaban a la vez, fecha común y correlación
     comparison.ts       Comparación de fondos
     portfolio.ts        Simulación de carteras con rebalanceo
     portfolioImport.ts  Importar carteras (.xlsx, .csv o pegado)
     xlsx.ts             Lector mínimo de .xlsx (fflate + DOMParser); se carga solo al importar
     rounding.ts         Redondeo igual al de Python
-  components/, utils/   Interfaz, igual que en la web original
+  utils/link.ts         Enlace a una comparación (`#fondos=…` / `#cartera=…`): leer y escribir
+  components/, utils/   Interfaz
+web/public/             Imagen de vista previa al compartir (Open Graph, en index.html)
 web/tests/reference/    Resultados de referencia del backend (datos sintéticos) y su generador
 firebase.json           Sitio de la web y caché
 .github/workflows/      ci.yml (tests y build) y deploy.yml (publica desde main, con aprobación)
@@ -56,6 +62,24 @@ Métricas de la tabla bajo el gráfico (pedidas por el usuario, 2026-12-14; la w
   retorno es la media aritmética × 252 y el Sortino usa la desviación a la baja estándar (los días
   sin pérdida cuentan como 0). Tipo libre de riesgo: 0 %.
 
+Añadidos sobre la web original (pedidos por el usuario, 2026-12-25):
+
+- **Final común:** aviso si una serie acaba más de 7 días antes que las demás, con botón para
+  comparar todas hasta esa fecha. El corte es `to` con el periodo de siempre: «1A» pasa a ser el año
+  que acaba en el corte. **No** se avisa de inicios distintos ni se marcan en el buscador los fondos
+  sin datos recientes (decisión del usuario).
+- **Dos columnas:** acumulada y anualizada; esta, solo a partir de un año.
+- **Años** (`YearsChart`): barras agrupadas por año, con el número debajo de cada una. Cada año parte
+  del último dato del anterior; con `*` si está incompleto. Si no caben, se desplaza y empieza en los
+  más recientes.
+- **Correlación** (`CorrelationSection`): plegada de entrada. En carteras, un apartado con los fondos de
+  cada una (en las fechas que abarca la cartera) y otro entre carteras. Semanal y no diaria, porque
+  hay fondos que publican con un día de desfase.
+- **Destacados:** `loadFeatured` quita los que llevan más de 30 días sin datos (fusionados).
+- **Enlace:** va en el `#` y se actualiza con `replaceState`; pegar otro con la web abierta entra por
+  `hashchange` y vuelve a montar las pestañas. Cambiar el formato rompe los enlaces ya compartidos.
+- **Pie:** no decir de dónde salen los datos ni quién hace la web (decisión del usuario, por ahora).
+
 ## Despliegue (Firebase Hosting)
 
 Proyecto de Google propio, en el plan gratuito y **sin facturación**: al pasarse de la cuota
@@ -76,9 +100,9 @@ Proyecto de Google propio, en el plan gratuito y **sin facturación**: al pasars
 No usar `firebase init` (sobrescribe la configuración) ni Firebase App Hosting (es otro
 producto, con facturación). Paso a paso y relación con Google Cloud: `notas/firebase-hosting.md`.
 
-## Estado (2026-12-15)
+## Estado (2026-12-25)
 
-- [x] Cálculo, interfaz e importación. 700 tests; mismos resultados que la web original con
+- [x] Cálculo, interfaz e importación. Mismos resultados que la web original con
       datos reales.
 - [x] Proyecto de Firebase y los dos sitios, probados con contenido de ejemplo.
 - [x] `firebase.json` de los dos sitios, CI y despliegue con aprobación.
@@ -87,6 +111,9 @@ producto, con facturación). Paso a paso y relación con Google Cloud: `notas/fi
 - [x] Web publicada y probada en Chrome de escritorio (2026-12-14): fondos, carteras, plantilla e importación.
 - [x] Vista de móvil: las tres pestañas caben en 360 px (publicada).
 - [x] Tabla de métricas bajo el gráfico, en fondos y carteras (publicada).
+- [x] Mejoras del 2026-12-25 (final común, dos columnas, pie, enlaces, carteras guardadas, vista previa,
+      ejemplo, años y correlación): hechas y probadas en local antes de publicarlas.
+- [ ] Índices de referencia: primero hay que tener sus datos. TER: igual, sin datos.
 - [ ] Probar en un móvil real, en otros navegadores y un día de partido (bloqueos de IP en España).
 - [x] Dominio (decisión del usuario, 2026-12-14): `fundportfoliobench.com` y `www` apuntan aquí desde
       el 2026-12-15. Comprobados los dos: certificado de Firebase, fondos y datos con CORS.
