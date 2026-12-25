@@ -80,3 +80,13 @@ test("un fichero que falta da error y se puede reintentar", async () => {
   files = { ...rest, [path]: fund };
   expect((await store.loadFunds([ISIN])).size).toBe(1);
 });
+
+test("un destacado que ya no recibe datos no sale", async () => {
+  publish("v1", 10);
+  files["/data/v1/catalog.json"] = [
+    { isin: ISIN, name: "Al día", end_date: "2026-12-23" },
+    { isin: OTHER, name: "Fusionado", end_date: "2026-07-13" },
+  ];
+  const store = await freshStore();
+  expect((await store.loadFeatured()).map((fund) => fund.isin)).toEqual([ISIN]);
+});

@@ -1,20 +1,20 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { comparePortfolios, type PortfolioInput } from "../api/client";
-import type {
-  ChartSeries,
-  Fund,
-  Period,
-  PortfolioImportResponse,
-  RebalanceFrequency,
-} from "../types";
+import { EXAMPLE_PORTFOLIOS } from "../data/examples";
+import { deleteSaved, readSaved, savePortfolio } from "../data/savedPortfolios";
+import type { Fund, PortfolioImportResponse, RebalanceFrequency } from "../types";
+import { toChartSeries } from "../utils/chartSeries";
+import { DEFAULT_PERIOD, MAX_PORTFOLIOS, writeLink, type SharedView } from "../utils/link";
 import { ComparisonChart } from "./ComparisonChart";
+import { EndNotice } from "./EndNotice";
 import { FundCombobox } from "./FundCombobox";
 import { PeriodSelector } from "./PeriodSelector";
 import { PortfolioImport } from "./PortfolioImport";
+import { SavedPortfolios } from "./SavedPortfolios";
 
-const PORTFOLIO_COUNT = 5;
+const INITIAL_PORTFOLIOS = 2;
 const PORTFOLIO_COLORS = ["#4878b8", "#3d7a5a", "#a07838", "#944040", "#685098"];
 
 const REBALANCE_OPTIONS: { value: RebalanceFrequency; label: string }[] = [
@@ -33,42 +33,80 @@ interface HoldingState {
   issue?: string;
 }
 
+interface Message {
+  text: string;
+  kind: "ok" | "warn";
+}
+
 interface PortfolioState {
+  id: number;
   name: string;
   holdings: HoldingState[];
 }
 
-let holdingSeq = 0;
+let lastId = 0;
 const newHolding = (): HoldingState => ({
-  id: ++holdingSeq,
+  id: ++lastId,
   fund: null,
   weight: 0,
 });
 
-function initialPortfolios(): PortfolioState[] {
-  return Array.from({ length: PORTFOLIO_COUNT }, (_, i) => ({
-    name: `Cartera ${i + 1}`,
-    holdings: [newHolding()],
-  }));
+/** Cartera vacía, con el primer «Cartera N» que no esté usado. */
+function newPortfolio(others: PortfolioState[]): PortfolioState {
+  let n = 1;
+  while (others.some(({ name }) => name === `Cartera ${n}`)) n++;
+  return { id: ++lastId, name: `Cartera ${n}`, holdings: [newHolding()] };
 }
 
-/** Carteras del formulario a partir de una importación (vacío donde no se pudo leer). */
+/** Añade carteras vacías hasta el mínimo que se enseña. */
+function withInitial(portfolios: PortfolioState[]): PortfolioState[] {
+  const result = [...portfolios];
+  while (result.length < INITIAL_PORTFOLIOS) result.push(newPortfolio(result));
+  return result;
+}
+
+/** Cartera del formulario a partir de una de un enlace, guardada o de ejemplo. */
+function fromInput({ name, holdings }: PortfolioInput, catalog: Fund[] = []): PortfolioState {
+  return {
+    id: ++lastId,
+    name,
+    holdings: holdings.map(({ isin, weight }) => {
+      const fund = catalog.find((f) => f.isin === isin) ?? null;
+      return {
+        id: ++lastId,
+        fund,
+        weight,
+        issue: fund ? undefined : `${isin} ya no está disponible`,
+      };
+    }),
+  };
+}
+
+/** Aviso si alguna cartera cargada tiene fondos que ya no están en el catálogo. */
+function missingMessage(portfolios: PortfolioState[]): Message | null {
+  const issues = portfolios.flatMap(({ name, holdings }) =>
+    holdings.flatMap(({ issue }) => (issue ? `${name}: ${issue}` : [])),
+  );
+  return issues.length > 0 ? { text: `${issues.join(". ")}.`, kind: "warn" } : null;
+}
+
+const isEmpty = (portfolio: PortfolioState) => portfolio.holdings.every((h) => !h.fund);
+
+/** Carteras del formulario a partir de una importación (sin fondo o peso donde no se pudo leer). */
 function fromImport(result: PortfolioImportResponse): PortfolioState[] {
-  return Array.from({ length: PORTFOLIO_COUNT }, (_, i) => {
-    const imported = result.portfolios[i];
-    if (!imported || imported.holdings.length === 0) {
-      return { name: imported?.name ?? `Cartera ${i + 1}`, holdings: [newHolding()] };
-    }
-    return {
-      name: imported.name,
-      holdings: imported.holdings.map((h) => ({
-        id: ++holdingSeq,
+  const imported = result.portfolios.filter((portfolio) => portfolio.holdings.length > 0);
+  return withInitial(
+    imported.map(({ name, holdings }) => ({
+      id: ++lastId,
+      name,
+      holdings: holdings.map((h) => ({
+        id: ++lastId,
         fund: h.fund,
         weight: h.weight ?? 0,
         issue: h.issue ?? undefined,
       })),
-    };
-  });
+    })),
+  );
 }
 
 function weightSum(portfolio: PortfolioState): number {
@@ -91,15 +129,27 @@ function toPayload(portfolio: PortfolioState): PortfolioInput {
   };
 }
 
-export function ComparePortfoliosTab() {
-  const [portfolios, setPortfolios] = useState<PortfolioState[]>(
-    initialPortfolios,
+interface Props {
+  /** Comparación del enlace con el que se ha entrado. */
+  shared: Extract<SharedView, { tab: "portfolios" }> | null;
+  /** Ya cargado si hay `shared`. */
+  catalog: Fund[] | undefined;
+  onLink: (link: string) => void;
+}
+
+export function ComparePortfoliosTab({ shared, catalog, onLink }: Props) {
+  const [portfolios, setPortfolios] = useState<PortfolioState[]>(() =>
+    withInitial(shared?.portfolios.map((p) => fromInput(p, catalog)) ?? []),
   );
-  const [compared, setCompared] = useState<PortfolioInput[] | null>(null);
-  const [period, setPeriod] = useState<Period>("inicio_comun");
-  const [rebalance, setRebalance] = useState<RebalanceFrequency>("anual");
-  const [customFrom, setCustomFrom] = useState("");
-  const [customTo, setCustomTo] = useState("");
+  const [compared, setCompared] = useState<PortfolioInput[] | null>(() => {
+    const valid = shared ? portfolios.filter(isValid).map(toPayload) : [];
+    return valid.length > 0 ? valid : null;
+  });
+  const [period, setPeriod] = useState(shared?.period ?? DEFAULT_PERIOD);
+  const [rebalance, setRebalance] = useState<RebalanceFrequency>(shared?.rebalance ?? "anual");
+  const [saved, setSaved] = useState(readSaved);
+  /** Resultado de guardar o cargar carteras. */
+  const [message, setMessage] = useState<Message | null>(() => missingMessage(portfolios));
 
   const payload: PortfolioInput[] = portfolios.filter(isValid).map(toPayload);
 
@@ -108,39 +158,101 @@ export function ComparePortfoliosTab() {
   const canCompare = payload.length >= 1 && hasChanges;
 
   const query = useQuery({
-    queryKey: ["compare-portfolios", compared, period, rebalance, customFrom, customTo],
+    queryKey: ["compare-portfolios", compared, period, rebalance],
     queryFn: () =>
       comparePortfolios({
         portfolios: compared as PortfolioInput[],
-        period,
+        period: period.period,
         rebalance,
-        date_from: period === "custom" ? customFrom || undefined : undefined,
-        date_to: period === "custom" ? customTo || undefined : undefined,
+        date_from: period.from || undefined,
+        date_to: period.to || undefined,
       }),
     enabled: compared !== null && compared.length >= 1,
     placeholderData: keepPreviousData,
   });
 
+  const link = compared
+    ? writeLink({ tab: "portfolios", portfolios: compared, rebalance, period })
+    : "";
+  useEffect(() => onLink(link), [link, onLink]);
+
+  function compare(next: PortfolioInput[]) {
+    setCompared(next);
+    // El final adelantado era por las carteras de antes.
+    if (period.period !== "custom") setPeriod({ ...period, to: "" });
+  }
+
+  function showExample() {
+    const example = EXAMPLE_PORTFOLIOS.map((p) => fromInput(p, catalog));
+    setPortfolios(example);
+    compare(example.filter(isValid).map(toPayload));
+  }
+
+  function save(portfolio: PortfolioState) {
+    const input = toPayload(portfolio);
+    const previous = readSaved().find(({ name }) => name === input.name);
+    if (
+      previous &&
+      JSON.stringify(previous) !== JSON.stringify(input) &&
+      !window.confirm(`Ya tienes guardada «${input.name}». ¿Sustituirla?`)
+    ) {
+      return;
+    }
+    const ok = savePortfolio(input);
+    setSaved(readSaved());
+    setMessage(
+      ok
+        ? { text: `«${input.name}» guardada en este navegador.`, kind: "ok" }
+        : { text: "Tu navegador no deja guardar datos de esta página.", kind: "warn" },
+    );
+  }
+
+  /** La pone en la primera cartera vacía o, si no hay, en una nueva. */
+  function load(input: PortfolioInput) {
+    const loaded = fromInput(input, catalog);
+    const free = portfolios.findIndex(isEmpty);
+    if (free === -1 && portfolios.length >= MAX_PORTFOLIOS) {
+      setMessage({
+        text: `Ya hay ${MAX_PORTFOLIOS} carteras: quita una para cargar «${input.name}».`,
+        kind: "warn",
+      });
+      return;
+    }
+    setMessage(missingMessage([loaded]));
+    setPortfolios(
+      free === -1 ? [...portfolios, loaded] : portfolios.map((p, i) => (i === free ? loaded : p)),
+    );
+  }
+
+  function forget({ name }: PortfolioInput) {
+    if (!window.confirm(`¿Borrar «${name}» de tus carteras guardadas?`)) return;
+    deleteSaved(name);
+    setSaved(readSaved());
+    setMessage(null);
+  }
+
   function update(index: number, updater: (p: PortfolioState) => PortfolioState) {
     setPortfolios((prev) => prev.map((p, i) => (i === index ? updater(p) : p)));
   }
 
-  const chartSeries: ChartSeries[] =
-    query.data?.series.map((serie) => ({
-      id: serie.name,
-      label: serie.name,
-      points: serie.points,
-      returnPct: serie.return_pct,
-      annualized: serie.annualized,
-      metrics: serie.metrics,
-    })) ?? [];
+  const chartSeries = useMemo(() => {
+    const series = query.data?.series ?? [];
+    return series.map((serie, index) => {
+      // Dos carteras se pueden llamar igual: se distinguen por su orden.
+      const repeated = series.slice(0, index).filter(({ name }) => name === serie.name).length;
+      return toChartSeries(serie, `${serie.name}#${repeated}`, serie.name);
+    });
+  }, [query.data]);
 
   return (
     <div>
       <PortfolioImport
-        hasData={portfolios.some((p) => p.holdings.some((h) => h.fund))}
+        hasData={!portfolios.every(isEmpty)}
         onImport={(result) => setPortfolios(fromImport(result))}
       />
+
+      <SavedPortfolios saved={saved} onLoad={load} onDelete={forget} />
+      {message && <div className={`banner ${message.kind} banner--top`}>{message.text}</div>}
 
       <div className="portfolio-grid">
         {portfolios.map((portfolio, pIndex) => {
@@ -148,7 +260,7 @@ export function ComparePortfoliosTab() {
           const valid = isValid(portfolio);
           const color = PORTFOLIO_COLORS[pIndex];
           return (
-            <div key={pIndex} className="portfolio-col">
+            <div key={portfolio.id} className="portfolio-col">
               <span className="field-label">Nombre</span>
               <input
                 className="portfolio-name-input"
@@ -159,9 +271,30 @@ export function ComparePortfoliosTab() {
               />
 
               <div className="portfolio-card" style={{ borderColor: color }}>
-                <span className="portfolio-card-title" style={{ color }}>
-                  {portfolio.name}
-                </span>
+                <div className="portfolio-card-header">
+                  <span className="portfolio-card-title" style={{ color }}>
+                    {portfolio.name}
+                  </span>
+                  <button
+                    type="button"
+                    className="card-action"
+                    disabled={isEmpty(portfolio) || !portfolio.name.trim()}
+                    title="Guardar en este navegador"
+                    onClick={() => save(portfolio)}
+                  >
+                    Guardar
+                  </button>
+                  {portfolios.length > 1 && (
+                    <button
+                      type="button"
+                      className="card-action"
+                      title="Quitar esta cartera"
+                      onClick={() => setPortfolios(portfolios.filter((p) => p !== portfolio))}
+                    >
+                      Quitar
+                    </button>
+                  )}
+                </div>
 
                 {portfolio.holdings.map((holding, hIndex) => (
                   <div
@@ -251,6 +384,15 @@ export function ComparePortfoliosTab() {
           );
         })}
       </div>
+      {portfolios.length < MAX_PORTFOLIOS && (
+        <button
+          type="button"
+          className="add-fund-btn add-portfolio-btn"
+          onClick={() => setPortfolios([...portfolios, newPortfolio(portfolios)])}
+        >
+          + Añadir cartera
+        </button>
+      )}
 
       <div className="period" style={{ marginTop: "1.6rem" }}>
         <div className="period-label">Frecuencia de rebalanceo:</div>
@@ -269,9 +411,16 @@ export function ComparePortfoliosTab() {
       </div>
 
       {compared === null && payload.length === 0 && (
-        <div className="banner">
-          Añade al menos una cartera con fondos y pesos (que sumen 100 %) para
-          ver la comparación.
+        <div className="banner notice">
+          <span>
+            Añade al menos una cartera con fondos y pesos (que sumen 100 %) para
+            ver la comparación.
+          </span>
+          {catalog && portfolios.every(isEmpty) && (
+            <button type="button" className="period-btn" onClick={showExample}>
+              Ver ejemplo
+            </button>
+          )}
         </div>
       )}
       {compared === null && payload.length >= 1 && (
@@ -295,7 +444,7 @@ export function ComparePortfoliosTab() {
         type="button"
         className="primary-btn"
         disabled={!canCompare}
-        onClick={() => setCompared(payload)}
+        onClick={() => compare(payload)}
       >
         Comparar carteras
       </button>
@@ -303,29 +452,28 @@ export function ComparePortfoliosTab() {
       {compared !== null && (
         <>
           <PeriodSelector
-            period={period}
-            onPeriod={setPeriod}
-            customFrom={customFrom}
-            customTo={customTo}
-            onCustom={(from, to) => {
-              setPeriod("custom");
-              setCustomFrom(from);
-              setCustomTo(to);
-            }}
+            value={period}
+            onChange={setPeriod}
             resolvedFrom={query.data?.resolved_from ?? null}
             resolvedTo={query.data?.resolved_to ?? null}
           />
 
           {query.isFetching && <div className="banner">Actualizando…</div>}
           {query.data && (
-            <ComparisonChart
-              series={chartSeries}
-              title={
-                query.data.resolved_from
-                  ? `Comparativa de carteras desde ${query.data.resolved_from}`
-                  : "Comparativa de carteras — histórico completo"
-              }
-            />
+            <>
+              <EndNotice result={query.data} period={period} onPeriod={setPeriod} />
+              <ComparisonChart
+                series={chartSeries}
+                correlations={query.data.correlations}
+                holdings={query.data.series.map((serie) => serie.holdings)}
+                link={link}
+                title={
+                  query.data.resolved_from
+                    ? `Comparativa de carteras desde ${query.data.resolved_from}`
+                    : "Comparativa de carteras — histórico completo"
+                }
+              />
+            </>
           )}
         </>
       )}

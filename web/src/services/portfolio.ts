@@ -2,8 +2,14 @@
  * Comparación de carteras: simula cada cartera con sus pesos y la frecuencia de
  * rebalanceo. Sin rebalanceo, los pesos iniciales se dejan derivar.
  */
-import type { PortfolioComparisonResponse, RebalanceFrequency } from "../types";
-import { measure, resolveWindow, toIso, type PeriodRequest, type Series } from "./periods";
+import type {
+  HoldingsCorrelation,
+  PortfolioComparisonResponse,
+  RebalanceFrequency,
+} from "../types";
+import { assessComparability, correlationMatrix } from "./comparability";
+import type { FundData } from "./comparison";
+import { measure, resolveWindow, toDay, toIso, type PeriodRequest, type Series, type Window } from "./periods";
 
 export interface PortfolioInput {
   name: string;
@@ -40,6 +46,20 @@ function alignDates(series: Series[]): { days: number[]; positions: number[][] }
   return { days, positions };
 }
 
+/** Peso de cada fondo con datos. Uno repetido cuenta como uno solo con la suma de sus pesos. */
+function holdingWeights(
+  { holdings }: PortfolioInput,
+  data: ReadonlyMap<string, Series>,
+): Map<string, number> {
+  const weights = new Map<string, number>();
+  for (const { isin, weight } of holdings) {
+    if (weight > 0 && data.get(isin)?.days.length) {
+      weights.set(isin, (weights.get(isin) ?? 0) + weight);
+    }
+  }
+  return weights;
+}
+
 /**
  * Índice de la cartera (base 1) sobre todo su histórico: recortar al periodo va
  * después, así que los pesos derivan desde el inicio de la cartera.
@@ -50,13 +70,7 @@ export function simulatePortfolio(
   data: ReadonlyMap<string, Series>,
   frequency: RebalanceFrequency,
 ): Series | null {
-  // Un fondo repetido cuenta como uno solo con la suma de sus pesos.
-  const weights = new Map<string, number>();
-  for (const { isin, weight } of portfolio.holdings) {
-    if (weight > 0 && data.get(isin)?.days.length) {
-      weights.set(isin, (weights.get(isin) ?? 0) + weight);
-    }
-  }
+  const weights = holdingWeights(portfolio, data);
   if (weights.size === 0) return null;
 
   const series = [...weights.keys()].map((isin) => data.get(isin)!);
@@ -83,19 +97,52 @@ export function simulatePortfolio(
   return { days, values: index };
 }
 
+/** Fondos cuyos datos se acaban antes: los que marcan el último dato de la cartera. */
+function endingFirst(portfolio: PortfolioInput, data: ReadonlyMap<string, FundData>): string[] {
+  const funds = [...holdingWeights(portfolio, data).keys()].map((isin) => data.get(isin)!);
+  const lastDay = ({ days }: FundData) => days[days.length - 1];
+  const earliest = Math.min(...funds.map(lastDay));
+  return funds.filter((fund) => lastDay(fund) === earliest).map((fund) => fund.name);
+}
+
+function holdingsCorrelation(
+  portfolio: PortfolioInput,
+  data: ReadonlyMap<string, FundData>,
+  window: Window,
+): HoldingsCorrelation {
+  const weights = [...holdingWeights(portfolio, data)];
+  const total = weights.reduce((sum, [, weight]) => sum + weight, 0);
+  const funds = weights.map(([isin]) => data.get(isin)!);
+  return {
+    funds: weights.map(([, weight], i) => ({ name: funds[i].name, weight: weight / total })),
+    correlations: correlationMatrix(funds, window),
+  };
+}
+
 export function buildPortfolioComparison(
   portfolios: PortfolioInput[],
-  data: ReadonlyMap<string, Series>,
+  data: ReadonlyMap<string, FundData>,
   rebalance: RebalanceFrequency,
   request: PeriodRequest,
 ): PortfolioComparisonResponse {
   const { period } = request;
   const simulated = portfolios.flatMap((portfolio) => {
     const series = simulatePortfolio(portfolio, data, rebalance);
-    return series ? [{ name: portfolio.name, series }] : [];
+    return series
+      ? [{ name: portfolio.name, portfolio, series, causes: endingFirst(portfolio, data) }]
+      : [];
   });
   if (simulated.length === 0) {
-    return { period, resolved_from: null, resolved_to: null, rebalance, series: [] };
+    return {
+      period,
+      resolved_from: null,
+      resolved_to: null,
+      rebalance,
+      series: [],
+      early_ends: [],
+      common_end: null,
+      correlations: [],
+    };
   }
   const commonStart = Math.max(...simulated.map(({ series }) => series.days[0]));
   const window = resolveWindow(request, commonStart);
@@ -104,9 +151,13 @@ export function buildPortfolioComparison(
     resolved_from: window.from === null ? null : toIso(window.from),
     resolved_to: toIso(window.to),
     rebalance,
-    series: simulated.flatMap(({ name, series }) => {
+    series: simulated.flatMap(({ name, portfolio, series }) => {
       const measured = measure(series, window);
-      return measured ? [{ name, ...measured }] : [];
+      if (!measured) return [];
+      // Lo que abarca la cartera, para que todos sus fondos se comparen en las mismas fechas.
+      const span = { from: toDay(measured.period_from), to: toDay(measured.period_to) };
+      return [{ name, ...measured, holdings: holdingsCorrelation(portfolio, data, span) }];
     }),
+    ...assessComparability(simulated, window),
   };
 }

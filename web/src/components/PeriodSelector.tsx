@@ -1,11 +1,9 @@
 import type { Period } from "../types";
+import type { PeriodChoice } from "../utils/link";
 
 interface Props {
-  period: Period;
-  onPeriod: (period: Period) => void;
-  customFrom: string;
-  customTo: string;
-  onCustom: (from: string, to: string) => void;
+  value: PeriodChoice;
+  onChange: (value: PeriodChoice) => void;
   resolvedFrom: string | null;
   resolvedTo: string | null;
 }
@@ -20,17 +18,11 @@ const PERIODS: { value: Period; label: string }[] = [
 ];
 
 /** Botones de periodo + rango de fechas personalizado. */
-export function PeriodSelector({
-  period,
-  onPeriod,
-  customFrom,
-  customTo,
-  onCustom,
-  resolvedFrom,
-  resolvedTo,
-}: Props) {
-  const fromValue = period === "custom" ? customFrom : resolvedFrom ?? "";
-  const toValue = period === "custom" ? customTo : resolvedTo ?? "";
+export function PeriodSelector({ value, onChange, resolvedFrom, resolvedTo }: Props) {
+  const { period } = value;
+  const isCustom = period === "custom";
+  const from = isCustom ? value.from : (resolvedFrom ?? "");
+  const to = isCustom ? value.to : (resolvedTo ?? "");
 
   return (
     <div className="period">
@@ -41,7 +33,10 @@ export function PeriodSelector({
             key={item.value}
             type="button"
             className={`period-btn ${period === item.value ? "active" : ""}`}
-            onClick={() => onPeriod(item.value)}
+            // Un final adelantado se mantiene al cambiar de periodo; unas fechas a mano, no.
+            onClick={() =>
+              onChange({ period: item.value, from: "", to: isCustom ? "" : value.to })
+            }
           >
             {item.label}
           </button>
@@ -53,9 +48,9 @@ export function PeriodSelector({
           Fecha desde
           <input
             type="date"
-            value={fromValue}
+            value={from}
             onChange={(event) =>
-              onCustom(event.target.value, toValue || resolvedTo || "")
+              onChange({ period: "custom", from: event.target.value, to: to || resolvedTo || "" })
             }
           />
         </label>
@@ -63,9 +58,13 @@ export function PeriodSelector({
           Fecha hasta
           <input
             type="date"
-            value={toValue}
+            value={to}
             onChange={(event) =>
-              onCustom(fromValue || resolvedFrom || "", event.target.value)
+              onChange({
+                period: "custom",
+                from: from || resolvedFrom || "",
+                to: event.target.value,
+              })
             }
           />
         </label>

@@ -5,8 +5,13 @@
 Web estática para comparar fondos de inversión y carteras de fondos. No hay servidor: el
 navegador descarga los datos de los fondos elegidos, calcula y dibuja.
 
-Misma web que [fund-portfolio-bench](https://github.com/GuilleAbril/fund-portfolio-bench),
-que hace los cálculos en un backend.
+Parte de [fund-portfolio-bench](https://github.com/GuilleAbril/fund-portfolio-bench), que hace
+los cálculos en un backend, y añade la rentabilidad por años, la correlación, el aviso cuando
+las series no acaban a la vez, los enlaces a una comparación y las carteras guardadas.
+
+- **Enlaces:** la dirección lleva detrás de `#` los fondos o carteras, el periodo y el
+  rebalanceo. Esa parte no se envía al servidor.
+- **Mis carteras:** se guardan solo en el navegador (`localStorage`).
 
 ## En local
 

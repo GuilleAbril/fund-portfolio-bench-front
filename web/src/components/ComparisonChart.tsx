@@ -9,10 +9,13 @@ import {
   YAxis,
 } from "recharts";
 
-import type { ChartSeries } from "../types";
+import type { ChartSeries, HoldingsCorrelation } from "../types";
 import { formatPct, formatPctValue } from "../utils/format";
 import { formatTimeTick, timeTicks } from "../utils/timeAxis";
+import { CopyLink } from "./CopyLink";
+import { CorrelationSection } from "./CorrelationSection";
 import { MetricsTable } from "./MetricsTable";
+import { YearsChart } from "./YearsChart";
 
 const COLORS = [
   "#4f8ff7", "#22c55e", "#f59e0b", "#ef4444", "#a855f7",
@@ -46,9 +49,15 @@ const seriesKey = (serie: ChartSeries) => serie.id ?? serie.label;
 interface Props {
   series: ChartSeries[];
   title: string;
+  /** Matriz en el mismo orden que `series`. */
+  correlations: (number | null)[][];
+  /** Solo en carteras: los fondos de cada una, en el mismo orden que `series`. */
+  holdings?: HoldingsCorrelation[];
+  /** Enlace (`#…`) a esta comparación. */
+  link: string;
 }
 
-export function ComparisonChart({ series, title }: Props) {
+export function ComparisonChart({ series, title, correlations, holdings, link }: Props) {
   const rows = useMemo(() => mergeRows(series), [series]);
   const ticks = useMemo(
     () => (rows.length ? timeTicks(rows[0].t, rows[rows.length - 1].t) : []),
@@ -57,6 +66,14 @@ export function ComparisonChart({ series, title }: Props) {
   // Series ocultas (clic en la leyenda). Se guardan por id para que sobrevivan
   // a cambios de periodo o de fechas.
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
+
+  const visible = useMemo(
+    () =>
+      series.flatMap((serie, i) =>
+        hidden.has(seriesKey(serie)) ? [] : [{ serie, color: COLORS[i % COLORS.length] }],
+      ),
+    [series, hidden],
+  );
 
   function toggle(key: string) {
     setHidden((prev) => {
@@ -73,7 +90,10 @@ export function ComparisonChart({ series, title }: Props) {
 
   return (
     <div className="chart-card">
-      <h3 className="chart-title">{title}</h3>
+      <div className="chart-header">
+        <h3 className="chart-title">{title}</h3>
+        <CopyLink hash={link} />
+      </div>
 
       <div className="chart-legend">
         {series.map((serie, index) => {
@@ -92,7 +112,7 @@ export function ComparisonChart({ series, title }: Props) {
                 className="legend-swatch"
                 style={{ background: COLORS[index % COLORS.length] }}
               />
-              {serie.label} (CAGR / Rentabilidad periodo: {formatPct(serie.returnPct)})
+              {serie.label} (acumulada: {formatPct(serie.totalReturn)})
             </button>
           );
         })}
@@ -152,6 +172,13 @@ export function ComparisonChart({ series, title }: Props) {
       </ResponsiveContainer>
 
       <MetricsTable series={series} colors={COLORS} />
+      <YearsChart items={visible} />
+      <CorrelationSection
+        series={series}
+        colors={COLORS}
+        correlations={correlations}
+        holdings={holdings}
+      />
     </div>
   );
 }

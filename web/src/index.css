@@ -101,8 +101,7 @@ input {
 }
 
 .portfolio-grid {
-  grid-template-columns: repeat(5, minmax(260px, 1fr));
-  overflow-x: auto;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
 }
 
 .field-label {
@@ -205,9 +204,7 @@ input {
   background: rgba(61, 158, 114, 0.08);
   border: 1px solid rgba(61, 158, 114, 0.2);
   border-radius: 6px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 /* --- Buttons / banners --- */
@@ -248,6 +245,31 @@ input {
   background: rgba(170, 70, 70, 0.08);
   border-color: rgba(170, 70, 70, 0.22);
   color: #b87878;
+}
+
+.banner.warn {
+  background: rgba(160, 120, 56, 0.08);
+  border-color: rgba(160, 120, 56, 0.28);
+  color: #c9a060;
+}
+
+/* Encima del formulario en vez de debajo. */
+.banner--top {
+  margin: 0 0 1.2rem;
+}
+
+/* Aviso con un botón a la derecha. */
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1.2rem;
+}
+
+.notice ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.2rem;
 }
 
 /* --- Period selector --- */
@@ -331,9 +353,17 @@ input {
   padding: 1.1rem 1.3rem 1.5rem;
 }
 
+.chart-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.8rem;
+}
+
 .chart-title {
-  text-align: center;
-  margin: 0 0 0.8rem;
+  margin: 0;
   font-size: 0.92rem;
   font-weight: 500;
   color: var(--text-dim);
@@ -434,6 +464,107 @@ input {
   font-size: 0.74rem;
 }
 
+/* --- Rentabilidad por años y correlación --- */
+.analysis {
+  margin-top: 1.8rem;
+}
+
+.analysis-title {
+  margin: 0 0 0.6rem;
+  font-size: 0.88rem;
+  font-weight: 500;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  margin-bottom: 0.6rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.years-scroll {
+  overflow-y: hidden;
+}
+
+.matrix-table {
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.matrix-table th,
+.matrix-table td {
+  padding: 0.42rem 0.7rem;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+
+.matrix-table th {
+  font-weight: 500;
+}
+
+.matrix-table td {
+  white-space: nowrap;
+}
+
+.matrix-table thead th {
+  min-width: 4.4rem;
+  color: var(--text-dim);
+  font-size: 0.76rem;
+  vertical-align: bottom;
+}
+
+/* La primera columna no se mueve al desplazar la tabla. */
+.matrix-table th:first-child {
+  position: sticky;
+  left: 0;
+  min-width: 0;
+  background: var(--panel);
+  text-align: left;
+}
+
+.matrix-table .legend-swatch {
+  display: inline-block;
+  margin-right: 0.5rem;
+  vertical-align: middle;
+}
+
+.bar-label {
+  fill: var(--text);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.collapsible > summary {
+  width: fit-content;
+  padding: 0.3rem 0;
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.collapsible > summary::marker {
+  color: var(--text-dim);
+}
+
+.collapsible > summary:hover {
+  color: #93b4de;
+}
+
+.collapsible-body {
+  padding-top: 0.5rem;
+}
+
+/* Un apartado dentro de otro. */
+.collapsible .collapsible {
+  margin-left: 1rem;
+}
+
+.collapsible .collapsible > summary {
+  font-size: 0.84rem;
+  font-weight: 400;
+}
+
 /* --- Portfolios --- */
 .portfolio-col {
   display: flex;
@@ -457,7 +588,34 @@ input {
   /* sin overflow:hidden para que el dropdown de autocompletado no se corte */
 }
 
+.portfolio-card-header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.card-action {
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font-size: 0.77rem;
+}
+
+.card-action:hover:not(:disabled) {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.card-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .portfolio-card-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 600;
   font-size: 0.86rem;
 }
@@ -522,6 +680,18 @@ input {
 .add-fund-btn:hover {
   color: var(--text);
   border-color: rgba(72, 120, 184, 0.35);
+}
+
+/* A la altura de los selectores de fondo. */
+.add-fund-btn--slot {
+  width: 100%;
+  padding: 0.55rem;
+  font-size: 0.88rem;
+}
+
+.add-portfolio-btn {
+  margin-top: 1rem;
+  padding: 0.5rem 1rem;
 }
 
 .weight-sum {
@@ -719,12 +889,6 @@ input {
   color: #4db380;
 }
 
-.banner.warn {
-  background: rgba(160, 120, 56, 0.08);
-  border-color: rgba(160, 120, 56, 0.28);
-  color: #c9a060;
-}
-
 .import-group {
   margin-top: 0.5rem;
 }
@@ -757,6 +921,38 @@ input {
   border-radius: 4px;
 }
 
+/* --- Carteras guardadas --- */
+.saved-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 1.2rem;
+}
+
+.saved-item {
+  display: inline-flex;
+  align-items: center;
+}
+
+.saved-item .holding-remove {
+  margin-top: 0;
+}
+
+/* --- Pie --- */
+.app-footer {
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.app-footer p {
+  margin: 0.25rem 0;
+}
+
 /* --- Móvil --- */
 @media (max-width: 700px) {
   .app {
@@ -787,6 +983,24 @@ input {
 
   .chart-card {
     padding: 1rem 0.8rem 1.2rem;
+  }
+
+  .matrix-table th,
+  .matrix-table td {
+    padding: 0.42rem 0.4rem;
+  }
+
+  .matrix-table th:first-child {
+    min-width: 9.5rem;
+  }
+
+  .matrix-table thead th {
+    min-width: 3.4rem;
+  }
+
+  .matrix-table thead .legend-swatch {
+    width: 10px;
+    margin-right: 0.25rem;
   }
 
   /* Cada serie, en un bloque: el nombre arriba y las métricas debajo con su etiqueta. */
