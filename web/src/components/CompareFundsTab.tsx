@@ -1,13 +1,19 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 
-import { compareFunds } from "../api/client";
+import { compareFunds, type PortfolioInput } from "../api/client";
 import { EXAMPLE_FUNDS } from "../data/examples";
 import type { Fund } from "../types";
 import { toChartSeries } from "../utils/chartSeries";
 import { sameStringSet } from "../utils/equality";
 import { DEFAULT_PERIOD, MAX_FUNDS, writeLink, type SharedView } from "../utils/link";
 import { ComparisonChart } from "./ComparisonChart";
+import {
+  ContributionsSection,
+  INITIAL_CONTRIBUTIONS,
+  type ContributionItem,
+  type ContributionsState,
+} from "./ContributionsSection";
 import { EndNotice } from "./EndNotice";
 import { FundCombobox } from "./FundCombobox";
 import { PeriodSelector } from "./PeriodSelector";
@@ -39,6 +45,10 @@ export function CompareFundsTab({ shared, catalog, onLink }: Props) {
     initial.length > 0 ? initial.map((fund) => fund.isin) : null,
   );
   const [period, setPeriod] = useState(shared?.period ?? DEFAULT_PERIOD);
+  const [contributions, setContributions] = useState<ContributionsState>(() => {
+    const plan = shared?.contributions?.plans[0];
+    return plan ? { ...INITIAL_CONTRIBUTIONS, enabled: true, open: true, common: plan } : INITIAL_CONTRIBUTIONS;
+  });
   const [missing] = useState(() =>
     (shared?.isins ?? []).filter((isin) => !initial.some((fund) => fund.isin === isin)),
   );
@@ -66,7 +76,16 @@ export function CompareFundsTab({ shared, catalog, onLink }: Props) {
     placeholderData: keepPreviousData,
   });
 
-  const link = compared ? writeLink({ tab: "funds", isins: compared, period }) : "";
+  const link = compared
+    ? writeLink({
+        tab: "funds",
+        isins: compared,
+        period,
+        ...(contributions.enabled && {
+          contributions: { perItem: false, plans: [contributions.common] },
+        }),
+      })
+    : "";
   useEffect(() => onLink(link), [link, onLink]);
 
   function setSlot(index: number, fund: Fund | null) {
@@ -85,6 +104,18 @@ export function CompareFundsTab({ shared, catalog, onLink }: Props) {
     setSlots(toSlots(example));
     compare(example.map((fund) => fund.isin));
   }
+
+  // Para las aportaciones, cada fondo es una cartera con solo él.
+  const asPortfolios = useMemo(
+    (): { items: ContributionItem[]; portfolios: PortfolioInput[] } => {
+      const funds = findFunds(compared ?? [], catalog);
+      return {
+        items: funds.map(({ isin, name }) => ({ key: isin, name, funds: [{ isin, name, weight: 100 }] })),
+        portfolios: funds.map(({ isin, name }) => ({ name, holdings: [{ isin, weight: 100 }] })),
+      };
+    },
+    [compared, catalog],
+  );
 
   const chartSeries = useMemo(
     () => query.data?.series.map((serie) => toChartSeries(serie, serie.isin, serie.name)) ?? [],
@@ -181,6 +212,16 @@ export function CompareFundsTab({ shared, catalog, onLink }: Props) {
                     ? `Comparativa desde ${query.data.resolved_from}`
                     : "Comparativa — histórico completo"
                 }
+              />
+              <ContributionsSection
+                items={asPortfolios.items}
+                portfolios={asPortfolios.portfolios}
+                rebalance="buy_and_hold"
+                period={period}
+                state={contributions}
+                onChange={setContributions}
+                allowPerItem={false}
+                noun="fondo"
               />
             </>
           )}

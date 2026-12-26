@@ -2,6 +2,11 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { loadCatalog, loadFeatured, loadFunds, loadTemplate, refreshCatalog } from "../data/store";
 import { buildComparison } from "../services/comparison";
+import {
+  buildWealthComparison,
+  type ContributionPlan,
+  type WealthComparison,
+} from "../services/contributions";
 import { toIso } from "../services/periods";
 import { buildPortfolioComparison, type PortfolioInput } from "../services/portfolio";
 import { ImportFileError, parsePortfolios, readGrid } from "../services/portfolioImport";
@@ -75,6 +80,30 @@ export async function comparePortfolios(
     data,
     params.rebalance,
     periodRequest(params),
+  );
+}
+
+export interface SimulateContributionsParams extends PeriodParams {
+  portfolios: PortfolioInput[];
+  rebalance: RebalanceFrequency;
+  /** En el orden de `portfolios`. */
+  plans: ContributionPlan[];
+}
+
+/** Patrimonio de cada cartera con su plan de aportaciones. Un fondo es una cartera al 100 %. */
+export async function simulateContributions(
+  params: SimulateContributionsParams,
+): Promise<WealthComparison> {
+  const isins = params.portfolios.flatMap((p) =>
+    p.holdings.filter((h) => h.weight > 0).map((h) => h.isin),
+  );
+  const data = await loadFunds(isins);
+  return buildWealthComparison(
+    params.portfolios,
+    data,
+    params.rebalance,
+    periodRequest(params),
+    params.plans,
   );
 }
 

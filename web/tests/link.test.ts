@@ -40,3 +40,87 @@ test("respeta los máximos del formulario", () => {
   const many = `#${isins.map((isin) => `cartera=X_${isin}-100`).join("&")}`;
   expect((readLink(many) as { portfolios: unknown[] }).portfolios).toHaveLength(5);
 });
+
+test.each<SharedView>([
+  {
+    tab: "portfolios",
+    portfolios: [
+      { name: "A", holdings: [{ isin: A, weight: 100 }] },
+      { name: "B", holdings: [{ isin: B, weight: 100 }] },
+    ],
+    rebalance: "anual",
+    period: DEFAULT_PERIOD,
+    contributions: {
+      perItem: true,
+      plans: [
+        {
+          initial: 10000,
+          periodic: {
+            amount: 300.5,
+            frequency: "mensual",
+            every: 15,
+            unit: "dias",
+            day: 5,
+            from: "2020-01-01",
+            to: "2024-12-31",
+            increase: 2.5,
+            byFund: null,
+          },
+          oneOffs: [
+            { date: "2020-03-20", amount: 5000, isin: null },
+            { date: "2021-01-04", amount: 100, isin: B },
+          ],
+        },
+        {
+          initial: 0,
+          periodic: {
+            amount: 40,
+            frequency: "cada",
+            every: 4,
+            unit: "meses",
+            day: 1,
+            from: "",
+            to: "",
+            increase: 0,
+            byFund: [
+              { isin: A, amount: 10 },
+              { isin: B, amount: 30 },
+            ],
+          },
+          oneOffs: [],
+        },
+      ],
+    },
+  },
+  {
+    tab: "funds",
+    isins: [A],
+    period: DEFAULT_PERIOD,
+    contributions: { perItem: false, plans: [{ initial: 0, periodic: null, oneOffs: [] }] },
+  },
+])("las aportaciones también van en el enlace: %j", (view) => {
+  expect(readLink(writeLink(view))).toEqual(view);
+});
+
+test("un plan por cartera solo si hay uno para cada una", () => {
+  const link = `#cartera=X_${A}-100&cartera=Y_${B}-100&aportes=i100&aportes=i200&aportes=i300`;
+  expect(readLink(link)).toMatchObject({
+    contributions: { perItem: false, plans: [{ initial: 100 }] },
+  });
+  expect(readLink(`#fondos=${A}&aportes=i5_p1-z-1_xhola_x2020-02-30-5`)).toMatchObject({
+    contributions: { perItem: false, plans: [{ initial: 5, periodic: null, oneOffs: [] }] },
+  });
+});
+
+test("frecuencias semanal y cada…", () => {
+  for (const [code, frequency, every, unit] of [
+    ["s", "semanal", 15, "dias"],
+    ["15d", "cada", 15, "dias"],
+    ["2s", "cada", 2, "semanas"],
+    ["6m", "cada", 6, "meses"],
+  ] as const) {
+    expect(readLink(`#fondos=${A}&aportes=p50-${code}-3`)).toMatchObject({
+      contributions: { plans: [{ periodic: { amount: 50, frequency, every, unit, day: 3 } }] },
+    });
+  }
+});

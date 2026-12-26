@@ -7,11 +7,16 @@ navegador descarga los datos de los fondos elegidos, calcula y dibuja.
 
 Parte de [fund-portfolio-bench](https://github.com/GuilleAbril/fund-portfolio-bench), que hace
 los cálculos en un backend, y añade la rentabilidad por años, la correlación, el aviso cuando
-las series no acaban a la vez, los enlaces a una comparación y las carteras guardadas.
+las series no acaban a la vez, los enlaces a una comparación, las carteras guardadas y la
+simulación de aportaciones.
 
-- **Enlaces:** la dirección lleva detrás de `#` los fondos o carteras, el periodo y el
-  rebalanceo. Esa parte no se envía al servidor.
-- **Mis carteras:** se guardan solo en el navegador (`localStorage`).
+- **Aportaciones:** cuánto valdría el dinero metido en un fondo o una cartera con una aportación
+  inicial, periódica (semanal, mensual, trimestral, anual o cada tantos días, semanas o meses) o en
+  fechas sueltas, en euros y con su TIR.
+- **Enlaces:** la dirección lleva detrás de `#` los fondos o carteras, el periodo, el
+  rebalanceo y las aportaciones. Esa parte no se envía al servidor.
+- **Mis carteras:** se guardan solo en el navegador (`localStorage`), con su plan de aportaciones
+  si lo tienen.
 
 ## En local
 

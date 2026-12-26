@@ -3,11 +3,19 @@ import { useEffect, useMemo, useState } from "react";
 
 import { comparePortfolios, type PortfolioInput } from "../api/client";
 import { EXAMPLE_PORTFOLIOS } from "../data/examples";
-import { deleteSaved, readSaved, savePortfolio } from "../data/savedPortfolios";
+import { deleteSaved, readSaved, savePortfolio, type SavedPortfolio } from "../data/savedPortfolios";
 import type { Fund, PortfolioImportResponse, RebalanceFrequency } from "../types";
 import { toChartSeries } from "../utils/chartSeries";
 import { DEFAULT_PERIOD, MAX_PORTFOLIOS, writeLink, type SharedView } from "../utils/link";
 import { ComparisonChart } from "./ComparisonChart";
+import {
+  ContributionsSection,
+  INITIAL_CONTRIBUTIONS,
+  isPerItem,
+  plansFor,
+  type ContributionItem,
+  type ContributionsState,
+} from "./ContributionsSection";
 import { EndNotice } from "./EndNotice";
 import { FundCombobox } from "./FundCombobox";
 import { PeriodSelector } from "./PeriodSelector";
@@ -15,7 +23,7 @@ import { PortfolioImport } from "./PortfolioImport";
 import { SavedPortfolios } from "./SavedPortfolios";
 
 const INITIAL_PORTFOLIOS = 2;
-const PORTFOLIO_COLORS = ["#4878b8", "#3d7a5a", "#a07838", "#944040", "#685098"];
+const PORTFOLIO_COLORS = ["#6a9ad6", "#55b083", "#d0a050", "#d06a6a", "#9a82d0"];
 
 const REBALANCE_OPTIONS: { value: RebalanceFrequency; label: string }[] = [
   { value: "anual", label: "Anual" },
@@ -129,6 +137,23 @@ function toPayload(portfolio: PortfolioState): PortfolioInput {
   };
 }
 
+/**
+ * Al cargar una cartera guardada con plan: si no se simulaban aportaciones, ese pasa a ser el
+ * plan; si había otro común, se pasa a un plan por cartera para no perder ninguno.
+ */
+function withLoadedPlan(
+  state: ContributionsState,
+  portfolios: PortfolioState[],
+  id: number,
+  plan: ContributionsState["common"],
+): ContributionsState {
+  const own = { ...state.own, [String(id)]: plan };
+  if (!state.enabled) return { ...state, enabled: true, perItem: false, common: plan, own };
+  if (!state.perItem && samePlan(state.common, plan)) return state;
+  for (const p of portfolios) own[String(p.id)] ??= state.common;
+  return { ...state, perItem: true, own };
+}
+
 interface Props {
   /** Comparación del enlace con el que se ha entrado. */
   shared: Extract<SharedView, { tab: "portfolios" }> | null;
@@ -136,6 +161,32 @@ interface Props {
   catalog: Fund[] | undefined;
   onLink: (link: string) => void;
 }
+
+/** Aportaciones del enlace, con cada plan en la cartera que le toca. */
+function sharedContributions(
+  shared: Props["shared"],
+  portfolios: PortfolioState[],
+): ContributionsState {
+  const contributions = shared?.contributions;
+  if (!contributions) return INITIAL_CONTRIBUTIONS;
+  const [first] = contributions.plans;
+  return {
+    // Un enlace con aportaciones las enseña.
+    enabled: true,
+    open: true,
+    perItem: contributions.perItem,
+    common: first,
+    own: contributions.perItem
+      ? Object.fromEntries(
+          portfolios.flatMap((p, i) =>
+            contributions.plans[i] ? [[String(p.id), contributions.plans[i]]] : [],
+          ),
+        )
+      : {},
+  };
+}
+
+const samePlan = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export function ComparePortfoliosTab({ shared, catalog, onLink }: Props) {
   const [portfolios, setPortfolios] = useState<PortfolioState[]>(() =>
@@ -145,6 +196,13 @@ export function ComparePortfoliosTab({ shared, catalog, onLink }: Props) {
     const valid = shared ? portfolios.filter(isValid).map(toPayload) : [];
     return valid.length > 0 ? valid : null;
   });
+  /** Qué cartera del formulario es cada una de `compared`: para darle su plan de aportaciones. */
+  const [comparedIds, setComparedIds] = useState<number[]>(() =>
+    shared ? portfolios.filter(isValid).map(({ id }) => id) : [],
+  );
+  const [contributions, setContributions] = useState<ContributionsState>(() =>
+    sharedContributions(shared, portfolios),
+  );
   const [period, setPeriod] = useState(shared?.period ?? DEFAULT_PERIOD);
   const [rebalance, setRebalance] = useState<RebalanceFrequency>(shared?.rebalance ?? "anual");
   const [saved, setSaved] = useState(readSaved);
@@ -171,13 +229,27 @@ export function ComparePortfoliosTab({ shared, catalog, onLink }: Props) {
     placeholderData: keepPreviousData,
   });
 
+  const comparedKeys = comparedIds.map(String);
   const link = compared
-    ? writeLink({ tab: "portfolios", portfolios: compared, rebalance, period })
+    ? writeLink({
+        tab: "portfolios",
+        portfolios: compared,
+        rebalance,
+        period,
+        ...(contributions.enabled && {
+          contributions: {
+            perItem: isPerItem(contributions, comparedKeys, true),
+            plans: plansFor(contributions, comparedKeys, true),
+          },
+        }),
+      })
     : "";
   useEffect(() => onLink(link), [link, onLink]);
 
-  function compare(next: PortfolioInput[]) {
+  function compare(valid: PortfolioState[]) {
+    const next = valid.map(toPayload);
     setCompared(next);
+    setComparedIds(valid.map(({ id }) => id));
     // El final adelantado era por las carteras de antes.
     if (period.period !== "custom") setPeriod({ ...period, to: "" });
   }
@@ -185,11 +257,20 @@ export function ComparePortfoliosTab({ shared, catalog, onLink }: Props) {
   function showExample() {
     const example = EXAMPLE_PORTFOLIOS.map((p) => fromInput(p, catalog));
     setPortfolios(example);
-    compare(example.filter(isValid).map(toPayload));
+    compare(example.filter(isValid));
+  }
+
+  /** Plan de aportaciones de una cartera del formulario; `undefined` si no se simulan. */
+  function planOf({ id }: PortfolioState) {
+    if (!contributions.enabled) return undefined;
+    return contributions.perItem
+      ? (contributions.own[String(id)] ?? contributions.common)
+      : contributions.common;
   }
 
   function save(portfolio: PortfolioState) {
-    const input = toPayload(portfolio);
+    const plan = planOf(portfolio);
+    const input: SavedPortfolio = { ...toPayload(portfolio), ...(plan && { plan }) };
     const previous = readSaved().find(({ name }) => name === input.name);
     if (
       previous &&
@@ -202,13 +283,16 @@ export function ComparePortfoliosTab({ shared, catalog, onLink }: Props) {
     setSaved(readSaved());
     setMessage(
       ok
-        ? { text: `«${input.name}» guardada en este navegador.`, kind: "ok" }
+        ? {
+            text: `«${input.name}» guardada en este navegador${plan ? ", con su plan de aportaciones" : ""}.`,
+            kind: "ok",
+          }
         : { text: "Tu navegador no deja guardar datos de esta página.", kind: "warn" },
     );
   }
 
   /** La pone en la primera cartera vacía o, si no hay, en una nueva. */
-  function load(input: PortfolioInput) {
+  function load(input: SavedPortfolio) {
     const loaded = fromInput(input, catalog);
     const free = portfolios.findIndex(isEmpty);
     if (free === -1 && portfolios.length >= MAX_PORTFOLIOS) {
@@ -219,9 +303,11 @@ export function ComparePortfoliosTab({ shared, catalog, onLink }: Props) {
       return;
     }
     setMessage(missingMessage([loaded]));
-    setPortfolios(
-      free === -1 ? [...portfolios, loaded] : portfolios.map((p, i) => (i === free ? loaded : p)),
-    );
+    const next =
+      free === -1 ? [...portfolios, loaded] : portfolios.map((p, i) => (i === free ? loaded : p));
+    setPortfolios(next);
+    const { plan } = input;
+    if (plan) setContributions((prev) => withLoadedPlan(prev, next, loaded.id, plan));
   }
 
   function forget({ name }: PortfolioInput) {
@@ -234,6 +320,20 @@ export function ComparePortfoliosTab({ shared, catalog, onLink }: Props) {
   function update(index: number, updater: (p: PortfolioState) => PortfolioState) {
     setPortfolios((prev) => prev.map((p, i) => (i === index ? updater(p) : p)));
   }
+
+  const contributionItems = useMemo(
+    (): ContributionItem[] =>
+      (compared ?? []).map((input, index) => ({
+        key: String(comparedIds[index]),
+        name: input.name,
+        funds: input.holdings.map(({ isin, weight }) => ({
+          isin,
+          weight,
+          name: catalog?.find((fund) => fund.isin === isin)?.name ?? isin,
+        })),
+      })),
+    [compared, comparedIds, catalog],
+  );
 
   const chartSeries = useMemo(() => {
     const series = query.data?.series ?? [];
@@ -444,7 +544,7 @@ export function ComparePortfoliosTab({ shared, catalog, onLink }: Props) {
         type="button"
         className="primary-btn"
         disabled={!canCompare}
-        onClick={() => compare(payload)}
+        onClick={() => compare(portfolios.filter(isValid))}
       >
         Comparar carteras
       </button>
@@ -472,6 +572,16 @@ export function ComparePortfoliosTab({ shared, catalog, onLink }: Props) {
                     ? `Comparativa de carteras desde ${query.data.resolved_from}`
                     : "Comparativa de carteras — histórico completo"
                 }
+              />
+              <ContributionsSection
+                items={contributionItems}
+                portfolios={compared}
+                rebalance={rebalance}
+                period={period}
+                state={contributions}
+                onChange={setContributions}
+                allowPerItem
+                noun="cartera"
               />
             </>
           )}

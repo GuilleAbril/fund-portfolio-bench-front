@@ -70,7 +70,7 @@ export function resolveWindow(request: PeriodRequest, commonStart: number): Wind
 }
 
 /** Posiciones que se dibujan: una de cada `n` y siempre la última. */
-function sampledIndexes(first: number, last: number): number[] {
+export function sampledIndexes(first: number, last: number): number[] {
   const step = Math.max(1, Math.ceil((last - first + 1) / MAX_POINTS));
   const indexes: number[] = [];
   for (let i = first; i <= last; i += step) indexes.push(i);
