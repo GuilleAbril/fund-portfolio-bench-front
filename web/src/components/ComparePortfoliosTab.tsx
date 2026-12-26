@@ -15,7 +15,7 @@ import { PortfolioImport } from "./PortfolioImport";
 import { SavedPortfolios } from "./SavedPortfolios";
 
 const INITIAL_PORTFOLIOS = 2;
-const PORTFOLIO_COLORS = ["#4878b8", "#3d7a5a", "#a07838", "#944040", "#685098"];
+const PORTFOLIO_COLORS = ["#6a9ad6", "#55b083", "#d0a050", "#d06a6a", "#9a82d0"];
 
 const REBALANCE_OPTIONS: { value: RebalanceFrequency; label: string }[] = [
   { value: "anual", label: "Anual" },

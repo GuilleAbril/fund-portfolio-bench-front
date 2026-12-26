@@ -80,6 +80,13 @@ Añadidos sobre la web original (pedidos por el usuario, 2026-12-25):
   `hashchange` y vuelve a montar las pestañas. Cambiar el formato rompe los enlaces ya compartidos.
 - **Pie:** no decir de dónde salen los datos ni quién hace la web (decisión del usuario, por ahora).
 
+Añadidos del 2026-12-26 (pedidos por el usuario):
+
+- **Pestañas fijas** arriba al bajar (`sticky`). Cada pestaña recuerda su scroll al cambiar; una
+  que no se ha abierto empieza justo debajo de las pestañas (`App.tsx`).
+- **Contraste:** textos secundarios y de color más claros (≥ 7:1 sobre el fondo). El rediseño
+  completo de la interfaz queda para más adelante.
+
 ## Despliegue (Firebase Hosting)
 
 Proyecto de Google propio, en el plan gratuito y **sin facturación**: al pasarse de la cuota

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { fundsQuery } from "./api/client";
 import { AvailableFundsTab } from "./components/AvailableFundsTab";
@@ -27,6 +27,42 @@ export default function App() {
   const [portfoliosLink, setPortfoliosLink] = useState("");
   const catalog = useQuery(fundsQuery);
 
+  // Cada pestaña recuerda por dónde se iba: se puede ir a mirar otra gráfica y volver.
+  // Una pestaña que aún no se ha visto se abre por arriba, justo debajo de las pestañas.
+  const scrollByTab = useRef<Partial<Record<Tab, number>>>({});
+  const switched = useRef(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const selectTab = useCallback(
+    (next: Tab) => {
+      if (next === tab) return;
+      scrollByTab.current[tab] = window.scrollY;
+      switched.current = true;
+      setTab(next);
+    },
+    [tab],
+  );
+  useLayoutEffect(() => {
+    if (!switched.current) return;
+    switched.current = false;
+    const header = headerRef.current;
+    const top = header ? header.offsetTop + header.offsetHeight : 0;
+    const target = scrollByTab.current[tab] ?? Math.min(window.scrollY, top);
+    window.scrollTo(0, target);
+    // Las gráficas de una pestaña oculta miden 0 y crecen al volver a verse: hasta entonces la
+    // página es más corta y el navegador no deja bajar del todo. Se reintenta mientras crece.
+    if (window.scrollY >= target - 1) return;
+    const observer = new ResizeObserver(() => {
+      window.scrollTo(0, target);
+      if (window.scrollY >= target - 1) observer.disconnect();
+    });
+    observer.observe(document.body);
+    const timer = window.setTimeout(() => observer.disconnect(), 1000);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, [tab]);
+
   // Un enlace trae solo ISIN: hace falta el catálogo para saber qué fondos son.
   const { view } = opened;
   const ready = view === null || catalog.data !== undefined;
@@ -36,6 +72,7 @@ export default function App() {
     function onHashChange() {
       const next = readLink(location.hash);
       if (!next) return;
+      scrollByTab.current = {};
       setOpened(({ id }) => ({ id: id + 1, view: next }));
       setTab(next.tab);
     }
@@ -55,7 +92,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <header className="app-header">
+      <header className="app-header" ref={headerRef}>
         <h1>Fund Portfolio Bench</h1>
         <p className="subtitle">
           Compara fondos y carteras de fondos de inversión
@@ -68,7 +105,7 @@ export default function App() {
             key={item.id}
             type="button"
             className={`tab ${tab === item.id ? "active" : ""}`}
-            onClick={() => setTab(item.id)}
+            onClick={() => selectTab(item.id)}
           >
             {item.label}
           </button>

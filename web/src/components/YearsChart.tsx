@@ -91,20 +91,20 @@ export function YearsChart({ items }: Props) {
               barGap={2}
               barCategoryGap={YEAR_GAP / 2}
             >
-              <CartesianGrid stroke="#2a3346" strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="year" stroke="#8b93a7" interval={0} tickLine={false} />
+              <CartesianGrid stroke="#323c55" strokeDasharray="3 3" vertical={false} />
+              <XAxis dataKey="year" stroke="#c8cedb" interval={0} tickLine={false} />
               {/* Sin eje a la vista: cada barra lleva su número. El margen de abajo es para él. */}
               <YAxis
                 hide
                 domain={[(min: number) => Math.min(0, min), (max: number) => Math.max(0, max)]}
                 padding={{ bottom: 22 }}
               />
-              <ReferenceLine y={0} stroke="#8b93a7" />
+              <ReferenceLine y={0} stroke="#c8cedb" />
               <Tooltip
                 cursor={{ fill: "rgba(255, 255, 255, 0.04)" }}
                 contentStyle={{
                   background: "#1b2333",
-                  border: "1px solid #2a3346",
+                  border: "1px solid #323c55",
                   borderRadius: 8,
                   padding: "0.4rem 0.6rem",
                   fontSize: 12,

@@ -123,7 +123,7 @@ export function ComparisonChart({ series, title, correlations, holdings, link }:
 
       <ResponsiveContainer width="100%" height={440}>
         <LineChart data={rows} margin={{ top: 8, right: 28, bottom: 4, left: 4 }}>
-          <CartesianGrid stroke="#2a3346" strokeDasharray="3 3" />
+          <CartesianGrid stroke="#323c55" strokeDasharray="3 3" />
           <XAxis
             dataKey="t"
             type="number"
@@ -133,17 +133,17 @@ export function ComparisonChart({ series, title, correlations, holdings, link }:
             tickFormatter={formatTimeTick}
             interval="preserveStartEnd"
             minTickGap={16}
-            stroke="#8b93a7"
+            stroke="#c8cedb"
           />
           <YAxis
-            stroke="#8b93a7"
+            stroke="#c8cedb"
             tickFormatter={(v: number) => `${v}%`}
             width={56}
           />
           <Tooltip
             contentStyle={{
               background: "#1b2333",
-              border: "1px solid #2a3346",
+              border: "1px solid #323c55",
               borderRadius: 8,
             }}
             labelFormatter={(t) =>
