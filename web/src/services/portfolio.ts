@@ -17,7 +17,7 @@ export interface PortfolioInput {
 }
 
 /** Número que cambia cuando toca rebalancear; `null` = nunca. */
-function rebalancePeriod(day: number, frequency: RebalanceFrequency): number | null {
+export function rebalancePeriod(day: number, frequency: RebalanceFrequency): number | null {
   if (frequency === "buy_and_hold") return null;
   if (frequency === "diario") return day;
   const date = new Date(day * 86_400_000);
@@ -28,7 +28,7 @@ function rebalancePeriod(day: number, frequency: RebalanceFrequency): number | n
 }
 
 /** Fechas comunes a todos los fondos y la posición de cada una en cada serie. */
-function alignDates(series: Series[]): { days: number[]; positions: number[][] } {
+export function alignDates(series: Series[]): { days: number[]; positions: number[][] } {
   const days: number[] = [];
   const positions: number[][] = series.map(() => []);
   const cursor = series.map(() => 0);
@@ -47,7 +47,7 @@ function alignDates(series: Series[]): { days: number[]; positions: number[][] }
 }
 
 /** Peso de cada fondo con datos. Uno repetido cuenta como uno solo con la suma de sus pesos. */
-function holdingWeights(
+export function holdingWeights(
   { holdings }: PortfolioInput,
   data: ReadonlyMap<string, Series>,
 ): Map<string, number> {

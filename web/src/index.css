@@ -812,6 +812,129 @@ input {
   padding: 1.4rem 0.8rem;
 }
 
+/* --- Aportaciones --- */
+.contributions .chart-header {
+  margin-bottom: 0.6rem;
+}
+
+.plan-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  margin: 0.6rem 0 1.4rem;
+  padding: 0.9rem 1rem;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.plan-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.plan-block .period-label {
+  margin-bottom: 0;
+}
+
+.plan-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem 1rem;
+  margin-bottom: 0.4rem;
+}
+
+.plan-oneoff {
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0;
+}
+
+.plan-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  color: var(--text-dim);
+  font-size: 0.82rem;
+}
+
+.plan-help {
+  color: var(--text-dim);
+  font-size: 0.82rem;
+}
+
+.amount-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text-dim);
+}
+
+.plan-editor input,
+.plan-editor select {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 0.42rem 0.55rem;
+  font-size: 0.86rem;
+  outline: none;
+  color-scheme: dark;
+}
+
+.plan-editor input:focus,
+.plan-editor select:focus {
+  border-color: rgba(72, 120, 184, 0.5);
+}
+
+.amount-input input {
+  width: 8.5rem;
+}
+
+.plan-editor .plan-small {
+  width: 4.6rem;
+}
+
+.plan-oneoff select {
+  max-width: 22rem;
+}
+
+.plan-funds {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.plan-fund {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  max-width: 40rem;
+  font-size: 0.84rem;
+}
+
+.plan-fund-name {
+  overflow-wrap: anywhere;
+}
+
+.plan-tabs .period-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.plan-tabs .legend-swatch {
+  width: 12px;
+}
+
+.plan-issues {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
 /* --- Importación de carteras --- */
 .import-box {
   margin-bottom: 1.4rem;
@@ -958,6 +1081,34 @@ input {
 
 /* --- Móvil --- */
 @media (max-width: 700px) {
+  .plan-editor {
+    padding: 0.8rem 0.7rem;
+  }
+
+  .plan-fund {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.3rem;
+  }
+
+  .amount-input input {
+    width: 6.5rem;
+  }
+
+  .plan-oneoff input[type="date"] {
+    width: 9.4rem;
+  }
+
+  /* Fecha e importe en una línea; el fondo y la ✕, en la siguiente. */
+  .plan-oneoff {
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .plan-oneoff select {
+    width: calc(100% - 2.2rem);
+  }
+
   .app {
     padding: 1.2rem 1rem 3rem;
   }

@@ -3,7 +3,21 @@
  *
  *   #fondos=ISIN.ISIN&periodo=5a
  *   #cartera=Nombre_ISIN-60_ISIN-40&cartera=…&rebalanceo=anual&periodo=custom&desde=…&hasta=…
+ *   …&aportes=i10000_p300-m-1_s2_x2020-03-20-5000        (un plan para todas)
+ *   …&aportes=…&aportes=…                               (uno por cartera, en su orden)
+ *
+ * Plan de aportaciones, en piezas separadas por `_`:
+ *   i<importe>                     inicial
+ *   p<importe>-<m|t|a>-<día>       periódica (mensual, trimestral, anual)
+ *   d<fecha> h<fecha> s<%>         desde, hasta y subida anual de la periódica
+ *   f<ISIN>-<importe>              importe por fondo de la periódica (en vez de según los pesos)
+ *   x<fecha>-<importe>[-<ISIN>]    puntual
  */
+import type {
+  ContributionFrequency,
+  ContributionPlan,
+  OneOffContribution,
+} from "../services/contributions";
 import type { PortfolioInput } from "../services/portfolio";
 import { toDay, toIso } from "../services/periods";
 import type { Period, RebalanceFrequency } from "../types";
@@ -23,13 +37,20 @@ export interface PeriodChoice {
 
 export const DEFAULT_PERIOD: PeriodChoice = { period: "inicio_comun", from: "", to: "" };
 
+/** Aportaciones de la comparación: un plan para todas o uno por serie, en su orden. */
+export interface SharedContributions {
+  perItem: boolean;
+  plans: ContributionPlan[];
+}
+
 export type SharedView =
-  | { tab: "funds"; isins: string[]; period: PeriodChoice }
+  | { tab: "funds"; isins: string[]; period: PeriodChoice; contributions?: SharedContributions }
   | {
       tab: "portfolios";
       portfolios: PortfolioInput[];
       rebalance: RebalanceFrequency;
       period: PeriodChoice;
+      contributions?: SharedContributions;
     };
 
 const PERIODS: Period[] = ["historico_completo", "inicio_comun", "ytd", "1a", "3a", "5a", "custom"];
@@ -37,6 +58,95 @@ const REBALANCES: RebalanceFrequency[] = ["anual", "buy_and_hold", "trimestral",
 const ISIN = "[A-Z]{2}[A-Z0-9]{9}\\d";
 const FUND = new RegExp(`^${ISIN}$`);
 const PORTFOLIO = new RegExp(`^(.*?)((?:_${ISIN}-\\d+(?:\\.\\d+)?)+)$`, "s");
+
+const FREQUENCIES: Record<string, ContributionFrequency> = {
+  m: "mensual",
+  t: "trimestral",
+  a: "anual",
+};
+const AMOUNT = "\\d+(?:\\.\\d+)?";
+const DATE = "\\d{4}-\\d{2}-\\d{2}";
+
+const amount = (value: number) => String(Number(value.toFixed(2)));
+
+export function writePlan({ initial, periodic, oneOffs }: ContributionPlan): string {
+  const parts: string[] = [];
+  if (initial > 0) parts.push(`i${amount(initial)}`);
+  if (periodic) {
+    const code = Object.keys(FREQUENCIES).find((key) => FREQUENCIES[key] === periodic.frequency);
+    parts.push(`p${amount(periodic.amount)}-${code}-${periodic.day}`);
+    if (periodic.from) parts.push(`d${periodic.from}`);
+    if (periodic.to) parts.push(`h${periodic.to}`);
+    if (periodic.increase) parts.push(`s${amount(periodic.increase)}`);
+    for (const { isin, amount: part } of periodic.byFund ?? []) parts.push(`f${isin}-${amount(part)}`);
+  }
+  for (const { date, amount: value, isin } of oneOffs) {
+    parts.push(`x${date}-${amount(value)}${isin ? `-${isin}` : ""}`);
+  }
+  return parts.join("_") || "0";
+}
+
+/** Lo que no se entienda se ignora. */
+export function readPlan(text: string): ContributionPlan {
+  const plan: ContributionPlan = { initial: 0, periodic: null, oneOffs: [] };
+  const extras: string[] = [];
+  for (const part of text.split("_")) {
+    let match: RegExpExecArray | null;
+    if ((match = new RegExp(`^i(${AMOUNT})$`).exec(part))) {
+      plan.initial = Number(match[1]);
+    } else if ((match = new RegExp(`^p(${AMOUNT})-([mta])-(\\d{1,2})$`).exec(part))) {
+      plan.periodic = {
+        amount: Number(match[1]),
+        frequency: FREQUENCIES[match[2]],
+        day: Math.min(28, Math.max(1, Number(match[3]))),
+        from: "",
+        to: "",
+        increase: 0,
+        byFund: null,
+      };
+    } else if ((match = new RegExp(`^x(${DATE})-(${AMOUNT})(?:-(${ISIN}))?$`).exec(part))) {
+      const date = readDate(match[1]);
+      const oneOff: OneOffContribution = { date, amount: Number(match[2]), isin: match[3] ?? null };
+      if (date) plan.oneOffs.push(oneOff);
+    } else {
+      extras.push(part);
+    }
+  }
+  const periodic = plan.periodic;
+  if (periodic) {
+    for (const part of extras) {
+      let match: RegExpExecArray | null;
+      if ((match = new RegExp(`^([dh])(${DATE})$`).exec(part))) {
+        periodic[match[1] === "d" ? "from" : "to"] = readDate(match[2]);
+      } else if ((match = new RegExp(`^s(${AMOUNT})$`).exec(part))) {
+        periodic.increase = Number(match[1]);
+      } else if ((match = new RegExp(`^f(${ISIN})-(${AMOUNT})$`).exec(part))) {
+        (periodic.byFund ??= []).push({ isin: match[1], amount: Number(match[2]) });
+      }
+    }
+    if (periodic.byFund) {
+      periodic.amount = Number(
+        periodic.byFund.reduce((sum, { amount: part }) => sum + part, 0).toFixed(2),
+      );
+    }
+  }
+  return plan;
+}
+
+function writeContributions(params: URLSearchParams, contributions?: SharedContributions) {
+  if (!contributions) return;
+  const plans = contributions.perItem ? contributions.plans : contributions.plans.slice(0, 1);
+  for (const plan of plans) params.append("aportes", writePlan(plan));
+}
+
+/** `items`: cuántas series hay. Con un plan por serie, tiene que haber uno para cada una. */
+function readContributions(params: URLSearchParams, items: number): SharedContributions | null {
+  const plans = params.getAll("aportes").map(readPlan);
+  if (plans.length === 0) return null;
+  return plans.length > 1 && plans.length === items
+    ? { perItem: true, plans }
+    : { perItem: false, plans: [plans[0]] };
+}
 
 function writePeriod(params: URLSearchParams, { period, from, to }: PeriodChoice) {
   params.set("periodo", period);
@@ -73,6 +183,7 @@ export function writeLink(view: SharedView): string {
     params.set("rebalanceo", view.rebalance);
   }
   writePeriod(params, view.period);
+  writeContributions(params, view.contributions);
   return `#${params}`;
 }
 
@@ -91,15 +202,24 @@ export function readLink(hash: string): SharedView | null {
     return [{ name: match[1], holdings }];
   });
   if (portfolios.length > 0) {
+    const kept = portfolios.slice(0, MAX_PORTFOLIOS);
+    const contributions = readContributions(params, kept.length);
     return {
       tab: "portfolios",
-      portfolios: portfolios.slice(0, MAX_PORTFOLIOS),
+      portfolios: kept,
       rebalance: REBALANCES.find((r) => r === params.get("rebalanceo")) ?? "anual",
       period,
+      ...(contributions && { contributions }),
     };
   }
 
   const isins = (params.get("fondos") ?? "").split(".").filter((isin) => FUND.test(isin));
   if (isins.length === 0) return null;
-  return { tab: "funds", isins: [...new Set(isins)].slice(0, MAX_FUNDS), period };
+  const contributions = readContributions(params, 0);
+  return {
+    tab: "funds",
+    isins: [...new Set(isins)].slice(0, MAX_FUNDS),
+    period,
+    ...(contributions && { contributions }),
+  };
 }

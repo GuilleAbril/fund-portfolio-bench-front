@@ -33,10 +33,13 @@ web/src/
     comparability.ts    Series que no acaban a la vez, fecha común y correlación
     comparison.ts       Comparación de fondos
     portfolio.ts        Simulación de carteras con rebalanceo
+    contributions.ts    Aportaciones: calendario, simulación en euros y TIR
+    contributionsImport.ts  Aportaciones puntuales pegadas desde una hoja
     portfolioImport.ts  Importar carteras (.xlsx, .csv o pegado)
     xlsx.ts             Lector mínimo de .xlsx (fflate + DOMParser); se carga solo al importar
     rounding.ts         Redondeo igual al de Python
-  utils/link.ts         Enlace a una comparación (`#fondos=…` / `#cartera=…`): leer y escribir
+  utils/link.ts         Enlace a una comparación (`#fondos=…` / `#cartera=…`, `&aportes=…`): leer y escribir
+  components/ContributionsSection.tsx  Editor del plan de aportaciones, gráfica en euros y tabla
   components/, utils/   Interfaz
 web/public/             Imagen de vista previa al compartir (Open Graph, en index.html)
 web/tests/reference/    Resultados de referencia del backend (datos sintéticos) y su generador
@@ -86,6 +89,21 @@ Añadidos del 2026-12-26 (pedidos por el usuario):
   que no se ha abierto empieza justo debajo de las pestañas (`App.tsx`).
 - **Contraste:** textos secundarios y de color más claros (≥ 7:1 sobre el fondo). El rediseño
   completo de la interfaz queda para más adelante.
+- **Aportaciones** (`ContributionsSection`, debajo del gráfico en fondos y carteras): inicial,
+  periódica (mensual, trimestral o anual, día 1-28, desde/hasta y subida anual) y puntuales (a mano
+  o pegadas). Lo que da:
+  - Participaciones compradas al valor del día; un día sin datos pasa al siguiente. El dinero
+    empieza a entrar el primer día del periodo, con los pesos de la cartera (no con los que traía
+    derivados de antes). Solo con inicial y empezando con la cartera, da lo mismo que su rentabilidad
+    (test con cada rebalanceo).
+  - Rebalanceo el de la cartera; el día que toca, primero se rebalancea y luego se aporta.
+  - La periódica empieza el primer día elegido desde el inicio y sigue cada 1, 3 o 12 meses.
+  - Lo que cae después del último dato de todas las series no se simula; se avisa solo si una
+    serie se queda sin una aportación que otra sí tiene.
+  - TIR solo si desde la primera aportación hay un año o más. Sin comisiones ni impuestos.
+  - En carteras: el mismo plan para todas o uno por cartera. Con uno propio (o una sola cartera),
+    la periódica puede ir con importe por fondo y una puntual a un solo fondo.
+  - Va en el enlace (`aportes`, un parámetro por plan) y se guarda con la cartera.
 
 ## Despliegue (Firebase Hosting)
 
