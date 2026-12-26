@@ -58,6 +58,8 @@ test.each<SharedView>([
           periodic: {
             amount: 300.5,
             frequency: "mensual",
+            every: 15,
+            unit: "dias",
             day: 5,
             from: "2020-01-01",
             to: "2024-12-31",
@@ -73,7 +75,9 @@ test.each<SharedView>([
           initial: 0,
           periodic: {
             amount: 40,
-            frequency: "trimestral",
+            frequency: "cada",
+            every: 4,
+            unit: "meses",
             day: 1,
             from: "",
             to: "",
@@ -106,4 +110,17 @@ test("un plan por cartera solo si hay uno para cada una", () => {
   expect(readLink(`#fondos=${A}&aportes=i5_p1-z-1_xhola_x2020-02-30-5`)).toMatchObject({
     contributions: { perItem: false, plans: [{ initial: 5, periodic: null, oneOffs: [] }] },
   });
+});
+
+test("frecuencias semanal y cada…", () => {
+  for (const [code, frequency, every, unit] of [
+    ["s", "semanal", 15, "dias"],
+    ["15d", "cada", 15, "dias"],
+    ["2s", "cada", 2, "semanas"],
+    ["6m", "cada", 6, "meses"],
+  ] as const) {
+    expect(readLink(`#fondos=${A}&aportes=p50-${code}-3`)).toMatchObject({
+      contributions: { plans: [{ periodic: { amount: 50, frequency, every, unit, day: 3 } }] },
+    });
+  }
 });

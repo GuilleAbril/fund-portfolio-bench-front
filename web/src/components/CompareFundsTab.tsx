@@ -47,7 +47,7 @@ export function CompareFundsTab({ shared, catalog, onLink }: Props) {
   const [period, setPeriod] = useState(shared?.period ?? DEFAULT_PERIOD);
   const [contributions, setContributions] = useState<ContributionsState>(() => {
     const plan = shared?.contributions?.plans[0];
-    return plan ? { ...INITIAL_CONTRIBUTIONS, enabled: true, common: plan } : INITIAL_CONTRIBUTIONS;
+    return plan ? { ...INITIAL_CONTRIBUTIONS, enabled: true, open: true, common: plan } : INITIAL_CONTRIBUTIONS;
   });
   const [missing] = useState(() =>
     (shared?.isins ?? []).filter((isin) => !initial.some((fund) => fund.isin === isin)),

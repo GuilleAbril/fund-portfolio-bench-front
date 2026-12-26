@@ -71,7 +71,8 @@ Añadidos sobre la web original (pedidos por el usuario, 2026-12-25):
   comparar todas hasta esa fecha. El corte es `to` con el periodo de siempre: «1A» pasa a ser el año
   que acaba en el corte. **No** se avisa de inicios distintos ni se marcan en el buscador los fondos
   sin datos recientes (decisión del usuario).
-- **Dos columnas:** acumulada y anualizada; esta, solo a partir de un año.
+- **Dos columnas:** acumulada y anualizada; esta, solo a partir de un año. La leyenda del gráfico
+  sigue con «CAGR / Rentabilidad periodo», como la web original (decisión del usuario, 2026-12-26).
 - **Años** (`YearsChart`): barras agrupadas por año, con el número debajo de cada una. Cada año parte
   del último dato del anterior; con `*` si está incompleto. Si no caben, se desplaza y empieza en los
   más recientes.
@@ -90,14 +91,18 @@ Añadidos del 2026-12-26 (pedidos por el usuario):
 - **Contraste:** textos secundarios y de color más claros (≥ 7:1 sobre el fondo). El rediseño
   completo de la interfaz queda para más adelante.
 - **Aportaciones** (`ContributionsSection`, debajo del gráfico en fondos y carteras): inicial,
-  periódica (mensual, trimestral o anual, día 1-28, desde/hasta y subida anual) y puntuales (a mano
-  o pegadas). Lo que da:
+  periódica y puntuales (a mano o pegadas). La periódica: semanal, mensual, trimestral, anual o
+  «Cada…» n días, semanas o meses; con desde/hasta y subida anual. Plegado de entrada; desplegarlo
+  activa un plan de ejemplo, que sigue en el enlace aunque se pliegue («con plan»). Un enlace con
+  aportaciones lo abre desplegado. Lo que da:
   - Participaciones compradas al valor del día; un día sin datos pasa al siguiente. El dinero
     empieza a entrar el primer día del periodo, con los pesos de la cartera (no con los que traía
     derivados de antes). Solo con inicial y empezando con la cartera, da lo mismo que su rentabilidad
     (test con cada rebalanceo).
   - Rebalanceo el de la cartera; el día que toca, primero se rebalancea y luego se aporta.
-  - La periódica empieza el primer día elegido desde el inicio y sigue cada 1, 3 o 12 meses.
+  - Por meses, la periódica va el día del mes elegido (1-28), empezando por el primero desde el
+    inicio. Por días o semanas, empieza el primer día y sigue cada tantos días. La subida llega al
+    cumplirse cada año desde la primera.
   - Lo que cae después del último dato de todas las series no se simula; se avisa solo si una
     serie se queda sin una aportación que otra sí tiene.
   - TIR solo si desde la primera aportación hay un año o más. Sin comisiones ni impuestos.

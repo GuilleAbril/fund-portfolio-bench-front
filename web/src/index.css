@@ -817,6 +817,40 @@ input {
   margin-bottom: 0.6rem;
 }
 
+/* El título despliega y pliega el cuadro. */
+.section-toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+}
+
+.section-toggle:hover {
+  color: #b3ceef;
+}
+
+.section-toggle-arrow {
+  width: 0.8rem;
+  color: var(--text-dim);
+}
+
+.section-toggle-note {
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--accent-muted);
+  color: #b3ceef;
+  font-size: 0.74rem;
+  font-weight: 400;
+}
+
+.amount-input select {
+  min-width: 6.5rem;
+}
+
 .plan-editor {
   display: flex;
   flex-direction: column;

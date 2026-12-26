@@ -26,7 +26,13 @@ import { alignDates, holdingWeights, rebalancePeriod, type PortfolioInput } from
 
 const DAYS_PER_YEAR = 365.25;
 
-export type ContributionFrequency = "mensual" | "trimestral" | "anual";
+/** `cada`: cada `every` días, semanas o meses. */
+export type ContributionFrequency = "semanal" | "mensual" | "trimestral" | "anual" | "cada";
+
+export type IntervalUnit = "dias" | "semanas" | "meses";
+
+/** Lo que sale en «Cada…» mientras no se elija otra cosa. */
+export const DEFAULT_EVERY = { every: 15, unit: "dias" } as const;
 
 /** Importe que va a un fondo concreto. */
 export interface FundAmount {
@@ -38,7 +44,10 @@ export interface PeriodicContribution {
   /** Importe de cada aportación. Con `byFund`, la suma de sus importes. */
   amount: number;
   frequency: ContributionFrequency;
-  /** Día del mes (1-28). */
+  /** Con `cada`: cuántos días, semanas o meses. */
+  every: number;
+  unit: IntervalUnit;
+  /** Día del mes (1-28), cuando va por meses. */
   day: number;
   /** YYYY-MM-DD; "" = desde el inicio del periodo. */
   from: string;
@@ -89,7 +98,25 @@ function periodicAmount({ amount, byFund }: PeriodicContribution): number {
   return byFund ? byFund.reduce((sum, { amount: a }) => sum + Math.max(0, a), 0) : amount;
 }
 
-const MONTHS: Record<ContributionFrequency, number> = { mensual: 1, trimestral: 3, anual: 12 };
+/** Cada cuánto va una periódica: en meses (el día `day` de cada mes que toque) o en días. */
+export function interval({ frequency, every, unit }: PeriodicContribution): {
+  months?: number;
+  days?: number;
+} {
+  const n = Math.max(1, Math.round(every) || 1);
+  switch (frequency) {
+    case "semanal":
+      return { days: 7 };
+    case "mensual":
+      return { months: 1 };
+    case "trimestral":
+      return { months: 3 };
+    case "anual":
+      return { months: 12 };
+    case "cada":
+      return unit === "meses" ? { months: n } : { days: unit === "semanas" ? 7 * n : n };
+  }
+}
 
 /** Día `day` del mes `month` (meses desde el año 0), en días desde 1970. */
 function dayOfMonth(month: number, day: number): number {
@@ -105,16 +132,23 @@ export function schedule(plan: ContributionPlan, start: number, end: number): Sc
   if (periodic && periodicAmount(periodic) > 0) {
     const from = Math.max(start, periodic.from ? toDay(periodic.from) : start);
     const to = Math.min(end, periodic.to ? toDay(periodic.to) : end);
-    const day = Math.min(28, Math.max(1, Math.round(periodic.day) || 1));
-    const date = new Date(from * 86_400_000);
-    let month = date.getUTCFullYear() * 12 + date.getUTCMonth();
-    if (dayOfMonth(month, day) < from) month++;
-    const step = MONTHS[periodic.frequency];
+    const { months, days } = interval(periodic);
+    // Fecha de la aportación `k` y años enteros desde la primera (para la subida).
+    let at: (k: number) => [number, number];
+    if (months) {
+      const day = Math.min(28, Math.max(1, Math.round(periodic.day) || 1));
+      const date = new Date(from * 86_400_000);
+      let month = date.getUTCFullYear() * 12 + date.getUTCMonth();
+      if (dayOfMonth(month, day) < from) month++;
+      at = (k) => [dayOfMonth(month + k * months, day), Math.floor((k * months) / 12)];
+    } else {
+      // Por días: la primera, el primer día; luego cada tantos días.
+      at = (k) => [from + k * days!, Math.floor((k * days!) / DAYS_PER_YEAR + 1e-9)];
+    }
     for (let k = 0; ; k++) {
-      const when = dayOfMonth(month + k * step, day);
+      const [when, years] = at(k);
       if (when > to) break;
-      // La subida se aplica cada 12 meses desde la primera aportación periódica.
-      const factor = (1 + periodic.increase / 100) ** Math.floor((k * step) / 12);
+      const factor = (1 + periodic.increase / 100) ** years;
       const split = periodic.byFund
         ? periodic.byFund
             .filter(({ amount }) => amount > 0)

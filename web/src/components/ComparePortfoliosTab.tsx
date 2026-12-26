@@ -148,7 +148,7 @@ function withLoadedPlan(
   plan: ContributionsState["common"],
 ): ContributionsState {
   const own = { ...state.own, [String(id)]: plan };
-  if (!state.enabled) return { enabled: true, perItem: false, common: plan, own };
+  if (!state.enabled) return { ...state, enabled: true, perItem: false, common: plan, own };
   if (!state.perItem && samePlan(state.common, plan)) return state;
   for (const p of portfolios) own[String(p.id)] ??= state.common;
   return { ...state, perItem: true, own };
@@ -171,7 +171,9 @@ function sharedContributions(
   if (!contributions) return INITIAL_CONTRIBUTIONS;
   const [first] = contributions.plans;
   return {
+    // Un enlace con aportaciones las enseña.
     enabled: true,
+    open: true,
     perItem: contributions.perItem,
     common: first,
     own: contributions.perItem

@@ -12,8 +12,11 @@ import {
 
 import { simulateContributions, type PortfolioInput } from "../api/client";
 import {
+  DEFAULT_EVERY,
   hasContributions,
+  interval,
   type ContributionFrequency,
+  type IntervalUnit,
   type ContributionPlan,
   type PeriodicContribution,
   type WealthSeries,
@@ -27,7 +30,10 @@ import { formatTimeTick, timeTicks } from "../utils/timeAxis";
 
 /** Aportaciones de la pestaña: un plan para todas las series o uno por cada una. */
 export interface ContributionsState {
+  /** Hay un plan: va en el enlace y se guarda con la cartera, aunque el cuadro esté plegado. */
   enabled: boolean;
+  /** Cuadro desplegado. */
+  open: boolean;
   /** Un plan por serie (solo en carteras). */
   perItem: boolean;
   common: ContributionPlan;
@@ -40,6 +46,7 @@ export const DEFAULT_PLAN: ContributionPlan = {
   periodic: {
     amount: 300,
     frequency: "mensual",
+    ...DEFAULT_EVERY,
     day: 1,
     from: "",
     to: "",
@@ -51,6 +58,7 @@ export const DEFAULT_PLAN: ContributionPlan = {
 
 export const INITIAL_CONTRIBUTIONS: ContributionsState = {
   enabled: false,
+  open: false,
   perItem: false,
   common: DEFAULT_PLAN,
   own: {},
@@ -87,10 +95,29 @@ export interface ContributionItem {
 
 const FREQUENCIES: { value: ContributionFrequency | null; label: string }[] = [
   { value: null, label: "Ninguna" },
+  { value: "semanal", label: "Semanal" },
   { value: "mensual", label: "Mensual" },
   { value: "trimestral", label: "Trimestral" },
   { value: "anual", label: "Anual" },
+  { value: "cada", label: "Cada…" },
 ];
+
+const UNITS: { value: IntervalUnit; one: string; many: string }[] = [
+  { value: "dias", one: "día", many: "días" },
+  { value: "semanas", one: "semana", many: "semanas" },
+  { value: "meses", one: "mes", many: "meses" },
+];
+
+/** «mes», «3 meses», «15 días»… */
+function everyText(periodic: PeriodicContribution): string {
+  const { months, days } = interval(periodic);
+  if (months) return months === 1 ? "mes" : months === 12 ? "año" : `${months} meses`;
+  if (periodic.frequency === "cada" && periodic.unit === "semanas") {
+    const weeks = days! / 7;
+    return weeks === 1 ? "semana" : `${weeks} semanas`;
+  }
+  return days === 1 ? "día" : days === 7 ? "semana" : `${days} días`;
+}
 
 /** Importe en euros; vacío = 0. */
 function AmountInput({
@@ -231,20 +258,52 @@ function PlanEditor({ plan, onChange, funds }: EditorProps) {
                   />
                 </label>
               )}
-              <label className="plan-field">
-                Día del mes
-                <input
-                  className="plan-small"
-                  type="number"
-                  min={1}
-                  max={28}
-                  value={periodic.day}
-                  onChange={(event) => {
-                    const day = Math.round(Number(event.target.value));
-                    setPeriodic({ day: Math.min(28, Math.max(1, day || 1)) });
-                  }}
-                />
-              </label>
+              {periodic.frequency === "cada" && (
+                <label className="plan-field">
+                  Cada
+                  <span className="amount-input">
+                    <input
+                      className="plan-small"
+                      type="number"
+                      min={1}
+                      max={999}
+                      aria-label="Cada cuántos"
+                      value={periodic.every}
+                      onChange={(event) => {
+                        const every = Math.round(Number(event.target.value));
+                        setPeriodic({ every: Math.min(999, Math.max(1, every || 1)) });
+                      }}
+                    />
+                    <select
+                      aria-label="Unidad"
+                      value={periodic.unit}
+                      onChange={(event) => setPeriodic({ unit: event.target.value as IntervalUnit })}
+                    >
+                      {UNITS.map(({ value, one, many }) => (
+                        <option key={value} value={value}>
+                          {periodic.every === 1 ? one : many}
+                        </option>
+                      ))}
+                    </select>
+                  </span>
+                </label>
+              )}
+              {interval(periodic).months && (
+                <label className="plan-field">
+                  Día del mes
+                  <input
+                    className="plan-small"
+                    type="number"
+                    min={1}
+                    max={28}
+                    value={periodic.day}
+                    onChange={(event) => {
+                      const day = Math.round(Number(event.target.value));
+                      setPeriodic({ day: Math.min(28, Math.max(1, day || 1)) });
+                    }}
+                  />
+                </label>
+              )}
               <label className="plan-field">
                 Desde
                 <input
@@ -281,10 +340,11 @@ function PlanEditor({ plan, onChange, funds }: EditorProps) {
               </label>
             </div>
             <span className="plan-help">
-              La primera, el primer día {periodic.day} desde el inicio del periodo (o desde la fecha
-              «Desde»); luego, cada{" "}
-              {{ mensual: "mes", trimestral: "tres meses", anual: "año" }[periodic.frequency]}. Sin
-              fechas, durante todo el periodo.
+              {interval(periodic).months
+                ? `La primera, el primer día ${periodic.day} desde el inicio del periodo (o desde la fecha «Desde»)`
+                : "La primera, el primer día del periodo (o el de «Desde»)"}
+              ; luego, cada {everyText(periodic)}. Sin fechas, durante todo el periodo. Si cae en un
+              día sin datos, se hace el siguiente que tenga.
             </span>
 
             {funds.length > 1 && (
@@ -684,28 +744,38 @@ export function ContributionsSection({
   return (
     <section className="chart-card contributions">
       <div className="chart-header">
-        <h3 className="chart-title">Aportaciones</h3>
-        {state.enabled && (
-          <button type="button" className="card-action" onClick={() => onChange({ ...state, enabled: false })}>
-            Quitar
+        <h3 className="chart-title">
+          {/* Desplegar es empezar a simular: con un plan de ejemplo si aún no hay ninguno. */}
+          <button
+            type="button"
+            className="section-toggle"
+            aria-expanded={state.open}
+            onClick={() => onChange({ ...state, open: !state.open, enabled: true })}
+          >
+            <span className="section-toggle-arrow" aria-hidden="true">
+              {state.open ? "▾" : "▸"}
+            </span>
+            Aportaciones
+            {!state.open && state.enabled && <span className="section-toggle-note">con plan</span>}
+          </button>
+        </h3>
+        {state.open && (
+          <button
+            type="button"
+            className="card-action"
+            title="Quita el plan del enlace y de lo que se guarde"
+            onClick={() => onChange({ ...state, enabled: false, open: false })}
+          >
+            Quitar aportaciones
           </button>
         )}
       </div>
 
-      {!state.enabled ? (
-        <div className="notice">
-          <span className="plan-help">
-            Cuánto tendrías metiendo dinero en distintos momentos: una cantidad al principio, cada
-            mes, trimestre o año, o en fechas sueltas.
-          </span>
-          <button
-            type="button"
-            className="period-btn"
-            onClick={() => onChange({ ...state, enabled: true })}
-          >
-            Simular aportaciones
-          </button>
-        </div>
+      {!state.open ? (
+        <span className="plan-help">
+          Cuánto tendrías metiendo dinero en distintos momentos: una cantidad al principio, cada
+          semana, mes, trimestre o año, o en fechas sueltas.
+        </span>
       ) : (
         <>
           {allowPerItem && items.length > 1 && (

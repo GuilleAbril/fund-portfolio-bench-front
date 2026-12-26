@@ -11,7 +11,8 @@ las series no acaban a la vez, los enlaces a una comparación, las carteras guar
 simulación de aportaciones.
 
 - **Aportaciones:** cuánto valdría el dinero metido en un fondo o una cartera con una aportación
-  inicial, periódica (mensual, trimestral o anual) o en fechas sueltas, en euros y con su TIR.
+  inicial, periódica (semanal, mensual, trimestral, anual o cada tantos días, semanas o meses) o en
+  fechas sueltas, en euros y con su TIR.
 - **Enlaces:** la dirección lleva detrás de `#` los fondos o carteras, el periodo, el
   rebalanceo y las aportaciones. Esa parte no se envía al servidor.
 - **Mis carteras:** se guardan solo en el navegador (`localStorage`), con su plan de aportaciones

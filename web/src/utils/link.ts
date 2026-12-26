@@ -8,15 +8,19 @@
  *
  * Plan de aportaciones, en piezas separadas por `_`:
  *   i<importe>                     inicial
- *   p<importe>-<m|t|a>-<día>       periódica (mensual, trimestral, anual)
+ *   p<importe>-<cada>-<día>        periódica: <cada> es s, m, t o a (semanal, mensual, trimestral,
+ *                                  anual) o <n>d, <n>s, <n>m (cada n días, semanas o meses)
  *   d<fecha> h<fecha> s<%>         desde, hasta y subida anual de la periódica
  *   f<ISIN>-<importe>              importe por fondo de la periódica (en vez de según los pesos)
  *   x<fecha>-<importe>[-<ISIN>]    puntual
  */
-import type {
-  ContributionFrequency,
-  ContributionPlan,
-  OneOffContribution,
+import {
+  DEFAULT_EVERY,
+  type ContributionFrequency,
+  type ContributionPlan,
+  type IntervalUnit,
+  type OneOffContribution,
+  type PeriodicContribution,
 } from "../services/contributions";
 import type { PortfolioInput } from "../services/portfolio";
 import { toDay, toIso } from "../services/periods";
@@ -60,21 +64,29 @@ const FUND = new RegExp(`^${ISIN}$`);
 const PORTFOLIO = new RegExp(`^(.*?)((?:_${ISIN}-\\d+(?:\\.\\d+)?)+)$`, "s");
 
 const FREQUENCIES: Record<string, ContributionFrequency> = {
+  s: "semanal",
   m: "mensual",
   t: "trimestral",
   a: "anual",
 };
+const UNITS: Record<string, IntervalUnit> = { d: "dias", s: "semanas", m: "meses" };
 const AMOUNT = "\\d+(?:\\.\\d+)?";
 const DATE = "\\d{4}-\\d{2}-\\d{2}";
 
 const amount = (value: number) => String(Number(value.toFixed(2)));
 
+function frequencyCode({ frequency, every, unit }: PeriodicContribution): string {
+  if (frequency !== "cada") {
+    return Object.keys(FREQUENCIES).find((key) => FREQUENCIES[key] === frequency)!;
+  }
+  return `${every}${Object.keys(UNITS).find((key) => UNITS[key] === unit)}`;
+}
+
 export function writePlan({ initial, periodic, oneOffs }: ContributionPlan): string {
   const parts: string[] = [];
   if (initial > 0) parts.push(`i${amount(initial)}`);
   if (periodic) {
-    const code = Object.keys(FREQUENCIES).find((key) => FREQUENCIES[key] === periodic.frequency);
-    parts.push(`p${amount(periodic.amount)}-${code}-${periodic.day}`);
+    parts.push(`p${amount(periodic.amount)}-${frequencyCode(periodic)}-${periodic.day}`);
     if (periodic.from) parts.push(`d${periodic.from}`);
     if (periodic.to) parts.push(`h${periodic.to}`);
     if (periodic.increase) parts.push(`s${amount(periodic.increase)}`);
@@ -94,10 +106,14 @@ export function readPlan(text: string): ContributionPlan {
     let match: RegExpExecArray | null;
     if ((match = new RegExp(`^i(${AMOUNT})$`).exec(part))) {
       plan.initial = Number(match[1]);
-    } else if ((match = new RegExp(`^p(${AMOUNT})-([mta])-(\\d{1,2})$`).exec(part))) {
+    } else if ((match = new RegExp(`^p(${AMOUNT})-([smta]|\\d{1,3}[dsm])-(\\d{1,2})$`).exec(part))) {
+      const code = match[2];
+      const custom = /^(\d+)([dsm])$/.exec(code);
       plan.periodic = {
         amount: Number(match[1]),
-        frequency: FREQUENCIES[match[2]],
+        frequency: custom ? "cada" : FREQUENCIES[code],
+        every: custom ? Math.max(1, Number(custom[1])) : DEFAULT_EVERY.every,
+        unit: custom ? UNITS[custom[2]] : DEFAULT_EVERY.unit,
         day: Math.min(28, Math.max(1, Number(match[3]))),
         from: "",
         to: "",

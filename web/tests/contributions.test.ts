@@ -21,6 +21,8 @@ const series = (points: [string, number][]) => ({
 const periodic = (overrides: Partial<PeriodicContribution>): PeriodicContribution => ({
   amount: 100,
   frequency: "mensual",
+  every: 15,
+  unit: "dias",
   day: 1,
   from: "",
   to: "",
@@ -269,4 +271,46 @@ test("solo se avisa de lo que una serie pierde frente a las demás", () => {
     [3, 0],
     [2, 1],
   ]);
+});
+
+describe("semanal y cada…", () => {
+  const start = toDay("2024-01-03");
+  const end = toDay("2024-03-01");
+
+  test("semanal: desde el primer día, cada 7", () => {
+    const items = schedule(plan({ periodic: periodic({ frequency: "semanal" }) }), start, toDay("2024-01-31"));
+    expect(dates(items)).toEqual(["2024-01-03", "2024-01-10", "2024-01-17", "2024-01-24", "2024-01-31"]);
+  });
+
+  test("cada n días, semanas o meses", () => {
+    const every = (n: number, unit: "dias" | "semanas" | "meses") =>
+      dates(schedule(plan({ periodic: periodic({ frequency: "cada", every: n, unit, day: 10 }) }), start, end));
+    expect(every(15, "dias")).toEqual(["2024-01-03", "2024-01-18", "2024-02-02", "2024-02-17"]);
+    expect(every(2, "semanas")).toEqual(["2024-01-03", "2024-01-17", "2024-01-31", "2024-02-14", "2024-02-28"]);
+    expect(
+      dates(
+        schedule(
+          plan({ periodic: periodic({ frequency: "cada", every: 4, unit: "meses", day: 10 }) }),
+          start,
+          toDay("2025-01-31"),
+        ),
+      ),
+    ).toEqual(["2024-01-10", "2024-05-10", "2024-09-10", "2025-01-10"]);
+  });
+
+  test("la subida, por años desde la primera", () => {
+    const items = schedule(
+      plan({ periodic: periodic({ frequency: "cada", every: 6, unit: "meses", increase: 10 }) }),
+      toDay("2024-01-01"),
+      toDay("2025-12-31"),
+    );
+    expect(items.map(({ amount }) => Number(amount.toFixed(6)))).toEqual([100, 100, 110, 110]);
+    const weekly = schedule(
+      plan({ periodic: periodic({ frequency: "semanal", increase: 10 }) }),
+      toDay("2024-01-01"),
+      toDay("2025-01-10"),
+    );
+    // La subida llega al cumplirse el año: 52 semanas son 364 días, así que es la 54.ª (371 días).
+    expect(weekly.slice(51, 54).map(({ amount }) => Number(amount.toFixed(6)))).toEqual([100, 100, 110]);
+  });
 });

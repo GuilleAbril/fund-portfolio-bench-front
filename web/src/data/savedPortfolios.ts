@@ -1,5 +1,5 @@
 /** Carteras guardadas por el usuario. Solo viven en su navegador (localStorage). */
-import type { ContributionPlan } from "../services/contributions";
+import { DEFAULT_EVERY, type ContributionPlan } from "../services/contributions";
 import type { PortfolioInput } from "../services/portfolio";
 
 const KEY = "fpb.carteras";
@@ -28,7 +28,9 @@ function isPlan(value: unknown): value is ContributionPlan {
     (periodic === null ||
       (typeof periodic === "object" &&
         isAmount(periodic?.amount) &&
-        ["mensual", "trimestral", "anual"].includes(periodic.frequency) &&
+        ["semanal", "mensual", "trimestral", "anual", "cada"].includes(periodic.frequency) &&
+        (periodic.every === undefined || isAmount(periodic.every)) &&
+        (periodic.unit === undefined || ["dias", "semanas", "meses"].includes(periodic.unit)) &&
         isAmount(periodic.day) &&
         isDate(periodic.from) &&
         isDate(periodic.to) &&
@@ -43,11 +45,12 @@ function isPlan(value: unknown): value is ContributionPlan {
   );
 }
 
-/** Un plan dañado se quita y la cartera se queda. */
+/** Un plan dañado se quita y la cartera se queda. Uno de antes de «cada…» se completa. */
 function clean(portfolio: SavedPortfolio): SavedPortfolio {
-  if (portfolio.plan === undefined || isPlan(portfolio.plan)) return portfolio;
-  const { plan: _, ...rest } = portfolio;
-  return rest;
+  const { plan, ...rest } = portfolio;
+  if (plan === undefined || !isPlan(plan)) return rest;
+  const periodic = plan.periodic && { ...plan.periodic, every: plan.periodic.every ?? DEFAULT_EVERY.every, unit: plan.periodic.unit ?? DEFAULT_EVERY.unit };
+  return { ...rest, plan: { ...plan, periodic } };
 }
 
 /** Vacío si no hay, si están dañadas o si el navegador no deja leerlas. */

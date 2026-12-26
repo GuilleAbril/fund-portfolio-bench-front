@@ -110,7 +110,7 @@ export function ComparisonChart({ series, title, correlations, holdings, link }:
                 className="legend-swatch"
                 style={{ background: COLORS[index % COLORS.length] }}
               />
-              {serie.label} (acumulada: {formatPct(serie.totalReturn)})
+              {serie.label} (CAGR / Rentabilidad periodo: {formatPct(serie.cagr ?? serie.totalReturn)})
             </button>
           );
         })}
