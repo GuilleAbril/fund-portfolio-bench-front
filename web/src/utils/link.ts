@@ -8,14 +8,16 @@
  *
  * Plan de aportaciones, en piezas separadas por `_`:
  *   i<importe>                     inicial
- *   p<importe>-<cada>-<día>        periódica: <cada> es s, m, t o a (semanal, mensual, trimestral,
- *                                  anual) o <n>d, <n>s, <n>m (cada n días, semanas o meses)
+ *   p<importe>-<cada>-<día>[-<mes>]  periódica: <cada> es s, m, t o a (semanal, mensual, trimestral,
+ *                                  anual) o <n>d, <n>s, <n>m (cada n días, semanas o meses); <mes>,
+ *                                  solo en trimestral (1-3) y anual (1-12) con un mes elegido
  *   d<fecha> h<fecha> s<%>         desde, hasta y subida anual de la periódica
  *   f<ISIN>-<importe>              importe por fondo de la periódica (en vez de según los pesos)
  *   x<fecha>-<importe>[-<ISIN>]    puntual
  */
 import {
   DEFAULT_EVERY,
+  monthCycle,
   type ContributionFrequency,
   type ContributionPlan,
   type IntervalUnit,
@@ -86,7 +88,8 @@ export function writePlan({ initial, periodic, oneOffs }: ContributionPlan): str
   const parts: string[] = [];
   if (initial > 0) parts.push(`i${amount(initial)}`);
   if (periodic) {
-    parts.push(`p${amount(periodic.amount)}-${frequencyCode(periodic)}-${periodic.day}`);
+    const month = monthCycle(periodic) && periodic.month > 0 ? `-${periodic.month}` : "";
+    parts.push(`p${amount(periodic.amount)}-${frequencyCode(periodic)}-${periodic.day}${month}`);
     if (periodic.from) parts.push(`d${periodic.from}`);
     if (periodic.to) parts.push(`h${periodic.to}`);
     if (periodic.increase) parts.push(`s${amount(periodic.increase)}`);
@@ -106,7 +109,7 @@ export function readPlan(text: string): ContributionPlan {
     let match: RegExpExecArray | null;
     if ((match = new RegExp(`^i(${AMOUNT})$`).exec(part))) {
       plan.initial = Number(match[1]);
-    } else if ((match = new RegExp(`^p(${AMOUNT})-([smta]|\\d{1,3}[dsm])-(\\d{1,2})$`).exec(part))) {
+    } else if ((match = new RegExp(`^p(${AMOUNT})-([smta]|\\d{1,3}[dsm])-(\\d{1,2})(?:-(\\d{1,2}))?$`).exec(part))) {
       const code = match[2];
       const custom = /^(\d+)([dsm])$/.exec(code);
       plan.periodic = {
@@ -114,12 +117,16 @@ export function readPlan(text: string): ContributionPlan {
         frequency: custom ? "cada" : FREQUENCIES[code],
         every: custom ? Math.max(1, Number(custom[1])) : DEFAULT_EVERY.every,
         unit: custom ? UNITS[custom[2]] : DEFAULT_EVERY.unit,
-        day: Math.min(28, Math.max(1, Number(match[3]))),
+        day: Math.min(31, Math.max(1, Number(match[3]))),
+        month: 0,
         from: "",
         to: "",
         increase: 0,
         byFund: null,
       };
+      const cycle = monthCycle(plan.periodic);
+      const month = Number(match[4] ?? 0);
+      if (cycle && month >= 1 && month <= cycle) plan.periodic.month = month;
     } else if ((match = new RegExp(`^x(${DATE})-(${AMOUNT})(?:-(${ISIN}))?$`).exec(part))) {
       const date = readDate(match[1]);
       const oneOff: OneOffContribution = { date, amount: Number(match[2]), isin: match[3] ?? null };

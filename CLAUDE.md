@@ -33,7 +33,7 @@ web/src/
     comparability.ts    Series que no acaban a la vez, fecha común y correlación
     comparison.ts       Comparación de fondos
     portfolio.ts        Simulación de carteras con rebalanceo
-    contributions.ts    Aportaciones: calendario, simulación en euros y TIR
+    contributions.ts    Aportaciones: calendario, simulación en euros, TIR y «todo al principio»
     contributionsImport.ts  Aportaciones puntuales pegadas desde una hoja
     portfolioImport.ts  Importar carteras (.xlsx, .csv o pegado)
     xlsx.ts             Lector mínimo de .xlsx (fflate + DOMParser); se carga solo al importar
@@ -100,15 +100,30 @@ Añadidos del 2026-12-26 (pedidos por el usuario):
     derivados de antes). Solo con inicial y empezando con la cartera, da lo mismo que su rentabilidad
     (test con cada rebalanceo).
   - Rebalanceo el de la cartera; el día que toca, primero se rebalancea y luego se aporta.
-  - Por meses, la periódica va el día del mes elegido (1-28), empezando por el primero desde el
-    inicio. Por días o semanas, empieza el primer día y sigue cada tantos días. La subida llega al
-    cumplirse cada año desde la primera.
+  - Por meses, la periódica va el día del mes elegido (1-31; en un mes más corto, su último día),
+    empezando por el primero desde el inicio. En trimestral se puede elegir el mes del trimestre
+    (1.º, 2.º o 3.º) y en anual el mes; por defecto, «el del inicio» (lo de antes). Por días o
+    semanas, empieza el primer día y sigue cada tantos días. La subida llega al cumplirse cada año
+    desde la primera.
   - Lo que cae después del último dato de todas las series no se simula; se avisa solo si una
     serie se queda sin una aportación que otra sí tiene.
   - TIR solo si desde la primera aportación hay un año o más. Sin comisiones ni impuestos.
   - En carteras: el mismo plan para todas o uno por cartera. Con uno propio (o una sola cartera),
     la periódica puede ir con importe por fondo y una puntual a un solo fondo.
   - Va en el enlace (`aportes`, un parámetro por plan) y se guarda con la cartera.
+
+Añadidos del 2026-12-27 (pedidos por el usuario):
+
+- La sección se llama **«Plan de aportaciones»** y la periódica, «Aportación periódica (DCA)», con
+  la explicación de DCA al pasar el ratón.
+- **Mes y día:** mensual y «cada n meses», «Día del mes» 1-31; trimestral, «Mes del trimestre» +
+  «Día»; anual, «Mes» + «Día». El mes va en el enlace solo si se elige (`p300-a-15-3`); los
+  enlaces de antes siguen dando lo mismo.
+- **Todo al principio:** botón «Comparar con invertirlo todo el primer día» (no va en el enlace).
+  Por serie, lo mismo aportado metido entero el primer día del periodo y según los pesos: línea del
+  mismo color más tenue y una fila más en la tabla. No sale si solo hay aportación inicial.
+- **Leyenda** en la gráfica de euros, como la de arriba: pinchar una serie la oculta junto con su
+  «todo al principio» y su aportado (el aportado común, solo si se ocultan todas). La tabla no cambia.
 
 ## Despliegue (Firebase Hosting)
 

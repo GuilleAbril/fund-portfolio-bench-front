@@ -456,6 +456,12 @@ input {
   font-weight: 500;
 }
 
+/* Fila de «todo al principio», bajo la de su serie. */
+.metrics-table .metrics-lump th,
+.metrics-table .metrics-lump td {
+  color: var(--text-dim);
+}
+
 .metrics-table .legend-swatch {
   display: inline-block;
   margin-right: 0.5rem;

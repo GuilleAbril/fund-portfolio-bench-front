@@ -9,6 +9,7 @@
  * - El rebalanceo es el de la cartera: el día que cambia el mes, trimestre o año, después de su
  *   rendimiento, se vuelve a los pesos. Las aportaciones de ese día van después.
  * - Sin comisiones ni impuestos.
+ * - Para comparar, `lump`: lo mismo aportado, todo el primer día del periodo y según los pesos.
  */
 import type { RebalanceFrequency } from "../types";
 import type { FundData } from "./comparison";
@@ -47,8 +48,13 @@ export interface PeriodicContribution {
   /** Con `cada`: cuántos días, semanas o meses. */
   every: number;
   unit: IntervalUnit;
-  /** Día del mes (1-28), cuando va por meses. */
+  /** Día del mes (1-31), cuando va por meses. En un mes más corto, su último día. */
   day: number;
+  /**
+   * Mes en el que va, en trimestral (1-3: 1.º, 2.º o 3.º de cada trimestre) y anual (1-12).
+   * 0 = el del primero que toque desde el inicio.
+   */
+  month: number;
   /** YYYY-MM-DD; "" = desde el inicio del periodo. */
   from: string;
   /** YYYY-MM-DD; "" = hasta el final del periodo. */
@@ -118,9 +124,19 @@ export function interval({ frequency, every, unit }: PeriodicContribution): {
   }
 }
 
-/** Día `day` del mes `month` (meses desde el año 0), en días desde 1970. */
+/** Cuántos meses tiene el ciclo en el que se elige mes: 3 en trimestral, 12 en anual. */
+export function monthCycle({ frequency }: PeriodicContribution): number | null {
+  return frequency === "trimestral" ? 3 : frequency === "anual" ? 12 : null;
+}
+
+/**
+ * Día `day` del mes `month` (meses desde el año 0), en días desde 1970. Si el mes tiene menos
+ * días, el último.
+ */
 function dayOfMonth(month: number, day: number): number {
-  return Date.UTC(Math.floor(month / 12), month % 12, day) / 86_400_000;
+  const year = Math.floor(month / 12);
+  const last = new Date(Date.UTC(year, (month % 12) + 1, 0)).getUTCDate();
+  return Date.UTC(year, month % 12, Math.min(day, last)) / 86_400_000;
 }
 
 /** Fechas e importes de las aportaciones entre `start` y `end` (incluidos). */
@@ -136,10 +152,18 @@ export function schedule(plan: ContributionPlan, start: number, end: number): Sc
     // Fecha de la aportación `k` y años enteros desde la primera (para la subida).
     let at: (k: number) => [number, number];
     if (months) {
-      const day = Math.min(28, Math.max(1, Math.round(periodic.day) || 1));
+      const day = Math.min(31, Math.max(1, Math.round(periodic.day) || 1));
       const date = new Date(from * 86_400_000);
       let month = date.getUTCFullYear() * 12 + date.getUTCMonth();
-      if (dayOfMonth(month, day) < from) month++;
+      // Con un mes elegido, el primero de ese mes del ciclo desde el inicio; si no, el del inicio.
+      const cycle = monthCycle(periodic);
+      const chosen = Math.round(periodic.month) || 0;
+      if (cycle && chosen >= 1 && chosen <= cycle) {
+        month += (((chosen - 1 - month) % cycle) + cycle) % cycle;
+        if (dayOfMonth(month, day) < from) month += cycle;
+      } else if (dayOfMonth(month, day) < from) {
+        month++;
+      }
       at = (k) => [dayOfMonth(month + k * months, day), Math.floor((k * months) / 12)];
     } else {
       // Por días: la primera, el primer día; luego cada tantos días.
@@ -219,6 +243,16 @@ export interface WealthSeries {
   count: number;
   /** Aportaciones del plan que caen después del último dato y no cuentan. */
   skipped: number;
+  /** Lo mismo aportado, todo el primer día del periodo y según los pesos. `null` sin aportado. */
+  lump: LumpSum | null;
+}
+
+/** Todo lo aportado, metido de una vez el primer día. */
+export interface LumpSum {
+  points: { date: string; value: number }[];
+  value: number;
+  gain_pct: number | null;
+  irr: number | null;
 }
 
 /**
@@ -231,7 +265,7 @@ export function simulateWealth(
   frequency: RebalanceFrequency,
   plan: ContributionPlan,
   window: Window,
-): Omit<WealthSeries, "name"> | null {
+): Omit<WealthSeries, "name" | "lump"> | null {
   const weights = holdingWeights(portfolio, data);
   if (weights.size === 0) return null;
   const isins = [...weights.keys()];
@@ -302,6 +336,21 @@ export function simulateWealth(
   };
 }
 
+/** `invested` euros metidos el primer día de `window`. */
+export function lumpSum(
+  portfolio: PortfolioInput,
+  data: ReadonlyMap<string, Series>,
+  frequency: RebalanceFrequency,
+  invested: number,
+  window: Window,
+): LumpSum | null {
+  if (!(invested > 0)) return null;
+  const result = simulateWealth(portfolio, data, frequency, { ...EMPTY_PLAN, initial: invested }, window);
+  if (!result) return null;
+  const { points, value, gain_pct, irr: rate } = result;
+  return { points: points.map(({ date, value: v }) => ({ date, value: v })), value, gain_pct, irr: rate };
+}
+
 export interface WealthComparison {
   resolved_from: string | null;
   resolved_to: string;
@@ -335,7 +384,8 @@ export function buildWealthComparison(
     resolved_to: toIso(window.to),
     series: portfolios.flatMap((portfolio, i) => {
       const result = simulateWealth(portfolio, data, rebalance, plans[i] ?? EMPTY_PLAN, simulated);
-      return result ? [{ name: portfolio.name, ...result }] : [];
+      if (!result) return [];
+      return [{ name: portfolio.name, ...result, lump: lumpSum(portfolio, data, rebalance, result.invested, simulated) }];
     }),
   };
 }

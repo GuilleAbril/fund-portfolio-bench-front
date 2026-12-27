@@ -15,6 +15,7 @@ import {
   DEFAULT_EVERY,
   hasContributions,
   interval,
+  monthCycle,
   type ContributionFrequency,
   type IntervalUnit,
   type ContributionPlan,
@@ -48,6 +49,7 @@ export const DEFAULT_PLAN: ContributionPlan = {
     frequency: "mensual",
     ...DEFAULT_EVERY,
     day: 1,
+    month: 0,
     from: "",
     to: "",
     increase: 0,
@@ -107,6 +109,42 @@ const UNITS: { value: IntervalUnit; one: string; many: string }[] = [
   { value: "semanas", one: "semana", many: "semanas" },
   { value: "meses", one: "mes", many: "meses" },
 ];
+
+const MONTH_NAMES = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+];
+
+/** Días de cada mes; febrero, los de un año normal. */
+const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/** Meses de cada trimestre: 1.º, 2.º y 3.º. */
+const QUARTER_MONTHS = [
+  "enero, abril, julio u octubre",
+  "febrero, mayo, agosto o noviembre",
+  "marzo, junio, septiembre o diciembre",
+];
+
+const QUARTER_OPTIONS = ["1.º (ene, abr, jul, oct)", "2.º (feb, may, ago, nov)", "3.º (mar, jun, sep, dic)"];
+
+/** Cuándo va la primera periódica. */
+function firstText(periodic: PeriodicContribution): string {
+  if (!interval(periodic).months) return "La primera, el primer día del periodo (o el de «Desde»)";
+  const cycle = monthCycle(periodic);
+  const month = cycle && periodic.month >= 1 && periodic.month <= cycle ? periodic.month : 0;
+  // En anual con mes, se sabe cuántos días tiene (febrero, 28 o 29: con más, siempre el último).
+  const fixed = cycle === 12 && month > 0;
+  const longest = fixed ? MONTH_DAYS[month - 1] : 31;
+  const when = !month
+    ? `el primer día ${periodic.day}`
+    : fixed
+      ? periodic.day > longest
+        ? `el último día de ${MONTH_NAMES[month - 1]}`
+        : `el primer ${periodic.day} de ${MONTH_NAMES[month - 1]}`
+      : `el primer ${periodic.day} de ${QUARTER_MONTHS[month - 1]}`;
+  const short = periodic.day > 28 && !fixed ? " (en los meses más cortos, su último día)" : "";
+  return `La primera, ${when}${short} desde el inicio del periodo (o desde la fecha «Desde»)`;
+}
 
 /** «mes», «3 meses», «15 días»… */
 function everyText(periodic: PeriodicContribution): string {
@@ -169,6 +207,8 @@ function PlanEditor({ plan, onChange, funds }: EditorProps) {
     if (changes === null) return onChange({ ...plan, periodic: null });
     const base = periodic ?? DEFAULT_PLAN.periodic!;
     const next = { ...base, ...changes };
+    // El mes elegido es del ciclo de cada frecuencia: al cambiarla, vuelve a «el del inicio».
+    if (changes.frequency && changes.frequency !== base.frequency) next.month = 0;
     if (next.byFund) next.amount = sum(next.byFund.map(({ amount }) => amount));
     onChange({ ...plan, periodic: next });
   }
@@ -232,7 +272,13 @@ function PlanEditor({ plan, onChange, funds }: EditorProps) {
       </div>
 
       <div className="plan-block">
-        <span className="period-label">Aportación periódica</span>
+        <span className="period-label">
+          Aportación periódica (
+          <abbr title="Dollar-cost averaging: invertir la misma cantidad cada cierto tiempo, sin mirar el precio.">
+            DCA
+          </abbr>
+          )
+        </span>
         <div className="period-buttons">
           {FREQUENCIES.map(({ value, label }) => (
             <button
@@ -288,18 +334,35 @@ function PlanEditor({ plan, onChange, funds }: EditorProps) {
                   </span>
                 </label>
               )}
+              {monthCycle(periodic) && (
+                <label className="plan-field">
+                  {monthCycle(periodic) === 12 ? "Mes" : "Mes del trimestre"}
+                  <select
+                    value={periodic.month}
+                    onChange={(event) => setPeriodic({ month: Number(event.target.value) })}
+                  >
+                    <option value={0}>El del inicio</option>
+                    {(monthCycle(periodic) === 12 ? MONTH_NAMES : QUARTER_OPTIONS).map((label, i) => (
+                      <option key={label} value={i + 1}>
+                        {monthCycle(periodic) === 12 ? label[0].toUpperCase() + label.slice(1) : label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               {interval(periodic).months && (
                 <label className="plan-field">
-                  Día del mes
+                  {monthCycle(periodic) ? "Día" : "Día del mes"}
                   <input
                     className="plan-small"
                     type="number"
                     min={1}
-                    max={28}
+                    max={31}
+                    title="Del 1 al 31. En un mes más corto, su último día."
                     value={periodic.day}
                     onChange={(event) => {
                       const day = Math.round(Number(event.target.value));
-                      setPeriodic({ day: Math.min(28, Math.max(1, day || 1)) });
+                      setPeriodic({ day: Math.min(31, Math.max(1, day || 1)) });
                     }}
                   />
                 </label>
@@ -340,10 +403,7 @@ function PlanEditor({ plan, onChange, funds }: EditorProps) {
               </label>
             </div>
             <span className="plan-help">
-              {interval(periodic).months
-                ? `La primera, el primer día ${periodic.day} desde el inicio del periodo (o desde la fecha «Desde»)`
-                : "La primera, el primer día del periodo (o el de «Desde»)"}
-              ; luego, cada {everyText(periodic)}. Sin fechas, durante todo el periodo. Si cae en un
+              {firstText(periodic)}; luego, cada {everyText(periodic)}. Sin fechas, durante todo el periodo. Si cae en un
               día sin datos, se hace el siguiente que tenga.
             </span>
 
@@ -491,7 +551,28 @@ interface Row {
   [key: string]: number;
 }
 
-function WealthChart({ series, sharedInvested }: { series: WealthSeries[]; sharedInvested: boolean }) {
+const LUMP = "todo al principio";
+
+function WealthChart({
+  series,
+  sharedInvested,
+  showLump,
+}: {
+  series: WealthSeries[];
+  sharedInvested: boolean;
+  /** Con la línea de meterlo todo el primer día. */
+  showLump: boolean;
+}) {
+  // Series ocultas (clic en la leyenda), por nombre: se ocultan con su «todo al principio» y su
+  // aportado, y siguen ocultas al cambiar el plan o el periodo.
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set());
+  const toggle = (name: string) =>
+    setHidden((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
   const rows = useMemo(() => {
     const byTime = new Map<number, Row>();
     series.forEach((serie, index) => {
@@ -502,6 +583,12 @@ function WealthChart({ series, sharedInvested }: { series: WealthSeries[]; share
         row[`v${index}`] = point.value;
         row[`a${index}`] = point.invested;
       }
+      for (const point of serie.lump?.points ?? []) {
+        const t = Date.parse(point.date);
+        let row = byTime.get(t);
+        if (!row) byTime.set(t, (row = { t }));
+        row[`l${index}`] = point.value;
+      }
     });
     return [...byTime.values()].sort((a, b) => a.t - b.t);
   }, [series]);
@@ -511,60 +598,110 @@ function WealthChart({ series, sharedInvested }: { series: WealthSeries[]; share
   );
 
   return (
-    <ResponsiveContainer width="100%" height={380}>
-      <LineChart data={rows} margin={{ top: 8, right: 28, bottom: 4, left: 4 }}>
-        <CartesianGrid stroke="#323c55" strokeDasharray="3 3" />
-        <XAxis
-          dataKey="t"
-          type="number"
-          scale="time"
-          domain={["dataMin", "dataMax"]}
-          ticks={ticks}
-          tickFormatter={formatTimeTick}
-          interval="preserveStartEnd"
-          minTickGap={16}
-          stroke="#c8cedb"
-        />
-        <YAxis stroke="#c8cedb" tickFormatter={formatEurosShort} width={64} />
-        <Tooltip
-          contentStyle={{ background: "#1b2333", border: "1px solid #323c55", borderRadius: 8 }}
-          labelFormatter={(t) =>
-            new Date(t as number).toLocaleDateString("es-ES", { timeZone: "UTC" })
-          }
-          formatter={(value: number, name: string) => [formatEuros(value), name]}
-        />
-        {series.map((serie, index) => (
-          <Line
-            key={`v${index}`}
-            type="monotone"
-            dataKey={`v${index}`}
-            name={serie.name}
-            stroke={SERIES_COLORS[index % SERIES_COLORS.length]}
-            strokeWidth={2}
-            dot={false}
-            connectNulls
-            isAnimationActive={false}
+    <>
+      <div className="chart-legend">
+        {series.map((serie, index) => {
+          const isHidden = hidden.has(serie.name);
+          return (
+            <button
+              type="button"
+              key={index}
+              className={`legend-item${isHidden ? " legend-item--hidden" : ""}`}
+              onClick={() => toggle(serie.name)}
+              aria-pressed={!isHidden}
+              title={isHidden ? "Mostrar en el gráfico" : "Ocultar del gráfico"}
+            >
+              <span
+                className="legend-swatch"
+                style={{ background: SERIES_COLORS[index % SERIES_COLORS.length] }}
+              />
+              {serie.name}
+            </button>
+          );
+        })}
+      </div>
+      {series.length > 1 && (
+        <p className="chart-hint">
+          Pulsa en la leyenda para ocultar o mostrar una serie
+          {showLump ? " (con su «todo al principio»)" : ""}.
+        </p>
+      )}
+      <ResponsiveContainer width="100%" height={380}>
+        <LineChart data={rows} margin={{ top: 8, right: 28, bottom: 4, left: 4 }}>
+          <CartesianGrid stroke="#323c55" strokeDasharray="3 3" />
+          <XAxis
+            dataKey="t"
+            type="number"
+            scale="time"
+            domain={["dataMin", "dataMax"]}
+            ticks={ticks}
+            tickFormatter={formatTimeTick}
+            interval="preserveStartEnd"
+            minTickGap={16}
+            stroke="#c8cedb"
           />
-        ))}
-        {series.map((serie, index) =>
-          sharedInvested && index > 0 ? null : (
+          <YAxis stroke="#c8cedb" tickFormatter={formatEurosShort} width={64} />
+          <Tooltip
+            contentStyle={{ background: "#1b2333", border: "1px solid #323c55", borderRadius: 8 }}
+            labelFormatter={(t) =>
+              new Date(t as number).toLocaleDateString("es-ES", { timeZone: "UTC" })
+            }
+            formatter={(value: number, name: string) => [formatEuros(value), name]}
+          />
+          {series.map((serie, index) => (
             <Line
-              key={`a${index}`}
-              type="stepAfter"
-              dataKey={`a${index}`}
-              name={sharedInvested ? "Aportado" : `Aportado · ${serie.name}`}
-              stroke={sharedInvested ? "#c8cedb" : SERIES_COLORS[index % SERIES_COLORS.length]}
-              strokeWidth={1.5}
-              strokeDasharray="5 4"
-              strokeOpacity={sharedInvested ? 0.9 : 0.7}
+              key={`v${index}`}
+              type="monotone"
+              dataKey={`v${index}`}
+              name={serie.name}
+              stroke={SERIES_COLORS[index % SERIES_COLORS.length]}
+              strokeWidth={2}
               dot={false}
               connectNulls
+              hide={hidden.has(serie.name)}
               isAnimationActive={false}
             />
-          ),
-        )}
-      </LineChart>
-    </ResponsiveContainer>
+          ))}
+          {showLump &&
+            series.map((serie, index) =>
+              serie.lump ? (
+                <Line
+                  key={`l${index}`}
+                  type="monotone"
+                  dataKey={`l${index}`}
+                  name={`${serie.name} · ${LUMP}`}
+                  stroke={SERIES_COLORS[index % SERIES_COLORS.length]}
+                  strokeWidth={1.5}
+                  strokeOpacity={0.45}
+                  dot={false}
+                  connectNulls
+                  hide={hidden.has(serie.name)}
+                  isAnimationActive={false}
+                />
+              ) : null,
+            )}
+          {series.map((serie, index) =>
+            sharedInvested && index > 0 ? null : (
+              <Line
+                key={`a${index}`}
+                type="stepAfter"
+                dataKey={`a${index}`}
+                name={sharedInvested ? "Aportado" : `Aportado · ${serie.name}`}
+                stroke={sharedInvested ? "#c8cedb" : SERIES_COLORS[index % SERIES_COLORS.length]}
+                strokeWidth={1.5}
+                strokeDasharray="5 4"
+                strokeOpacity={sharedInvested ? 0.9 : 0.7}
+                dot={false}
+                connectNulls
+                // El aportado común es de todas: solo se oculta con todas.
+                hide={sharedInvested ? series.every(({ name }) => hidden.has(name)) : hidden.has(serie.name)}
+                isAnimationActive={false}
+              />
+            ),
+          )}
+        </LineChart>
+      </ResponsiveContainer>
+    </>
   );
 }
 
@@ -590,6 +727,11 @@ const COLUMNS: { label: string; help: string; value: (s: WealthSeries) => string
   { label: "Aportaciones", help: "Cuántas se han hecho.", value: (s) => String(s.count) },
 ];
 
+/** La serie como si todo se hubiera metido el primer día, para la tabla. */
+function lumpRow(serie: WealthSeries, lump: NonNullable<WealthSeries["lump"]>): WealthSeries {
+  return { ...serie, value: lump.value, gain_pct: lump.gain_pct, irr: lump.irr, count: 1 };
+}
+
 interface ResultProps {
   portfolios: PortfolioInput[];
   rebalance: RebalanceFrequency;
@@ -599,6 +741,7 @@ interface ResultProps {
 }
 
 function WealthResult({ portfolios, rebalance, period, plans, perItem }: ResultProps) {
+  const [showLump, setShowLump] = useState(false);
   const active = plans.some(hasContributions);
   const query = useQuery({
     queryKey: ["contributions", portfolios, rebalance, period, plans],
@@ -636,6 +779,9 @@ function WealthResult({ portfolios, rebalance, period, plans, perItem }: ResultP
       (serie) => serie.invested === series[0].invested && serie.count === series[0].count,
     );
   const skipped = series.filter(({ skipped: n }) => n > 0);
+  // Solo con inicial, ya es todo al principio: no hay nada que comparar.
+  const canCompare = series.some(({ count, lump }) => lump && count > 1);
+  const lumpShown = showLump && canCompare;
 
   return (
     <>
@@ -653,7 +799,23 @@ function WealthResult({ portfolios, rebalance, period, plans, perItem }: ResultP
             .join(" ")}
         </div>
       )}
-      <WealthChart series={series} sharedInvested={sharedInvested} />
+      {canCompare && (
+        <div className="plan-row">
+          <button
+            type="button"
+            className={`period-btn ${lumpShown ? "active" : ""}`}
+            aria-pressed={lumpShown}
+            title="Mismo dinero que el plan, metido entero el primer día del periodo y según los pesos"
+            onClick={() => setShowLump(!showLump)}
+          >
+            Comparar con invertirlo todo el primer día
+          </button>
+          {lumpShown && (
+            <span className="plan-help">Línea más tenue: el mismo dinero, todo el primer día.</span>
+          )}
+        </div>
+      )}
+      <WealthChart series={series} sharedInvested={sharedInvested} showLump={lumpShown} />
       <div className="metrics">
         <table className="metrics-table">
           <thead>
@@ -667,22 +829,39 @@ function WealthResult({ portfolios, rebalance, period, plans, perItem }: ResultP
             </tr>
           </thead>
           <tbody>
-            {series.map((serie, index) => (
-              <tr key={index}>
-                <th scope="row">
-                  <span
-                    className="legend-swatch"
-                    style={{ background: SERIES_COLORS[index % SERIES_COLORS.length] }}
-                  />
-                  {serie.name}
-                </th>
-                {COLUMNS.map(({ label, value }) => (
-                  <td key={label} data-label={label}>
-                    {value(serie)}
-                  </td>
-                ))}
-              </tr>
-            ))}
+            {series.flatMap((serie, index) => {
+              const color = SERIES_COLORS[index % SERIES_COLORS.length];
+              const rows = [
+                <tr key={index}>
+                  <th scope="row">
+                    <span className="legend-swatch" style={{ background: color }} />
+                    {serie.name}
+                  </th>
+                  {COLUMNS.map(({ label, value }) => (
+                    <td key={label} data-label={label}>
+                      {value(serie)}
+                    </td>
+                  ))}
+                </tr>,
+              ];
+              if (lumpShown && serie.lump) {
+                const lump = lumpRow(serie, serie.lump);
+                rows.push(
+                  <tr key={`${index}-lump`} className="metrics-lump">
+                    <th scope="row">
+                      <span className="legend-swatch" style={{ background: color, opacity: 0.45 }} />
+                      {serie.name} · {LUMP}
+                    </th>
+                    {COLUMNS.map(({ label, value }) => (
+                      <td key={label} data-label={label}>
+                        {value(lump)}
+                      </td>
+                    ))}
+                  </tr>,
+                );
+              }
+              return rows;
+            })}
           </tbody>
         </table>
         <p className="metrics-note">
@@ -691,6 +870,8 @@ function WealthResult({ portfolios, rebalance, period, plans, perItem }: ResultP
           {portfolios.some(({ holdings }) => holdings.length > 1) &&
             "Se reparte según los pesos (salvo que se diga otra cosa) y el rebalanceo es el elegido arriba. "}
           Sin comisiones ni impuestos. La TIR solo sale a partir de un año.
+          {lumpShown &&
+            " «Todo al principio» es lo mismo aportado, metido entero el primer día del periodo y según los pesos."}
         </p>
       </div>
     </>
@@ -755,7 +936,7 @@ export function ContributionsSection({
             <span className="section-toggle-arrow" aria-hidden="true">
               {state.open ? "▾" : "▸"}
             </span>
-            Aportaciones
+            Plan de aportaciones
             {!state.open && state.enabled && <span className="section-toggle-note">con plan</span>}
           </button>
         </h3>
@@ -766,7 +947,7 @@ export function ContributionsSection({
             title="Quita el plan del enlace y de lo que se guarde"
             onClick={() => onChange({ ...state, enabled: false, open: false })}
           >
-            Quitar aportaciones
+            Quitar plan
           </button>
         )}
       </div>

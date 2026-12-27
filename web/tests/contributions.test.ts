@@ -24,6 +24,7 @@ const periodic = (overrides: Partial<PeriodicContribution>): PeriodicContributio
   every: 15,
   unit: "dias",
   day: 1,
+  month: 0,
   from: "",
   to: "",
   increase: 0,
@@ -66,9 +67,47 @@ describe("calendario", () => {
     expect(dates(yearly)).toEqual(["2020-07-15", "2021-07-15", "2022-07-15"]);
   });
 
-  test("el día se queda entre 1 y 28", () => {
-    const items = schedule(plan({ periodic: periodic({ day: 31 }) }), toDay("2024-01-01"), toDay("2024-03-31"));
-    expect(dates(items)).toEqual(["2024-01-28", "2024-02-28", "2024-03-28"]);
+  test("día 31: en los meses más cortos, el último", () => {
+    const items = schedule(plan({ periodic: periodic({ day: 31 }) }), toDay("2024-01-01"), toDay("2024-04-30"));
+    expect(dates(items)).toEqual(["2024-01-31", "2024-02-29", "2024-03-31", "2024-04-30"]);
+    const big = schedule(plan({ periodic: periodic({ day: 99 }) }), toDay("2023-02-01"), toDay("2023-02-28"));
+    expect(dates(big)).toEqual(["2023-02-28"]);
+  });
+
+  test("anual con mes elegido", () => {
+    const items = schedule(
+      plan({ periodic: periodic({ frequency: "anual", day: 15, month: 3 }) }),
+      toDay("2020-06-20"),
+      toDay("2023-06-15"),
+    );
+    expect(dates(items)).toEqual(["2021-03-15", "2022-03-15", "2023-03-15"]);
+    // El mismo mes del inicio, pero el día ya ha pasado: el año siguiente.
+    const late = schedule(
+      plan({ periodic: periodic({ frequency: "anual", day: 10, month: 6 }) }),
+      toDay("2020-06-20"),
+      toDay("2022-12-31"),
+    );
+    expect(dates(late)).toEqual(["2021-06-10", "2022-06-10"]);
+  });
+
+  test("trimestral con mes del trimestre", () => {
+    const first = schedule(
+      plan({ periodic: periodic({ frequency: "trimestral", month: 1 }) }),
+      toDay("2024-02-10"),
+      toDay("2024-12-31"),
+    );
+    expect(dates(first)).toEqual(["2024-04-01", "2024-07-01", "2024-10-01"]);
+    const second = schedule(
+      plan({ periodic: periodic({ frequency: "trimestral", month: 2, day: 31 }) }),
+      toDay("2024-02-01"),
+      toDay("2024-12-31"),
+    );
+    expect(dates(second)).toEqual(["2024-02-29", "2024-05-31", "2024-08-31", "2024-11-30"]);
+  });
+
+  test("el mes no cuenta en mensual ni en cada n meses", () => {
+    const items = schedule(plan({ periodic: periodic({ day: 5, month: 3 }) }), toDay("2024-01-01"), toDay("2024-02-28"));
+    expect(dates(items)).toEqual(["2024-01-05", "2024-02-05"]);
   });
 
   test("la subida se aplica cada doce meses", () => {
@@ -240,6 +279,23 @@ describe("simulación", () => {
     expect(result.series[0].period_from).toBe(result.resolved_from);
     expect(result.series[0].invested).toBe(100);
     expect(result.series[1].count).toBeGreaterThan(1);
+  });
+
+  test("todo al principio: lo mismo aportado, el primer día", () => {
+    const [x] = [...FUNDS.keys()];
+    const input = { name: "X", holdings: [{ isin: x, weight: 100 }] };
+    const request = { period: "inicio_comun", today: "2100-01-01" } as const;
+    const [dca] = buildWealthComparison([input], FUNDS, "anual", request, [
+      plan({ initial: 500, periodic: periodic({}) }),
+    ]).series;
+    const [lump] = buildWealthComparison([input], FUNDS, "anual", request, [
+      plan({ initial: dca.invested }),
+    ]).series;
+    expect(dca.lump!.value).toBeCloseTo(lump.value, 9);
+    expect(dca.lump!.irr).toBeCloseTo(lump.irr!, 9);
+    expect(dca.lump!.points.map(({ date }) => date)).toEqual(dca.points.map(({ date }) => date));
+    // Solo con inicial, las dos son la misma.
+    expect(lump.lump!.value).toBeCloseTo(lump.value, 9);
   });
 });
 
