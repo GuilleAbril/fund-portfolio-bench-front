@@ -61,6 +61,7 @@ test.each<SharedView>([
             every: 15,
             unit: "dias",
             day: 5,
+            month: 0,
             from: "2020-01-01",
             to: "2024-12-31",
             increase: 2.5,
@@ -79,6 +80,7 @@ test.each<SharedView>([
             every: 4,
             unit: "meses",
             day: 1,
+            month: 0,
             from: "",
             to: "",
             increase: 0,
@@ -123,4 +125,22 @@ test("frecuencias semanal y cada…", () => {
       contributions: { plans: [{ periodic: { amount: 50, frequency, every, unit, day: 3 } }] },
     });
   }
+});
+
+test("mes de la periódica en trimestral y anual", () => {
+  const view = (periodic: string) => readLink(`#fondos=${A}&aportes=${periodic}`);
+  expect(view("p50-a-31-3")).toMatchObject({
+    contributions: { plans: [{ periodic: { frequency: "anual", day: 31, month: 3 } }] },
+  });
+  expect(view("p50-t-15-2")).toMatchObject({
+    contributions: { plans: [{ periodic: { frequency: "trimestral", day: 15, month: 2 } }] },
+  });
+  // Enlaces de antes, un mes fuera del ciclo o en mensual: el del inicio.
+  for (const text of ["p50-a-1", "p50-t-1-4", "p50-m-1-3"]) {
+    expect(view(text)).toMatchObject({ contributions: { plans: [{ periodic: { month: 0 } }] } });
+  }
+  const shared = readLink(`#fondos=${A}&aportes=p50-t-15-2`)!;
+  expect(readLink(writeLink(shared))).toEqual(shared);
+  expect(writeLink(readLink(`#fondos=${A}&aportes=p50-m-15-2`)!)).toContain("p50-m-15");
+  expect(writeLink(readLink(`#fondos=${A}&aportes=p50-m-15-2`)!)).not.toContain("p50-m-15-2");
 });

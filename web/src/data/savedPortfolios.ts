@@ -32,6 +32,7 @@ function isPlan(value: unknown): value is ContributionPlan {
         (periodic.every === undefined || isAmount(periodic.every)) &&
         (periodic.unit === undefined || ["dias", "semanas", "meses"].includes(periodic.unit)) &&
         isAmount(periodic.day) &&
+        (periodic.month === undefined || isAmount(periodic.month)) &&
         isDate(periodic.from) &&
         isDate(periodic.to) &&
         isAmount(periodic.increase) &&
@@ -45,11 +46,11 @@ function isPlan(value: unknown): value is ContributionPlan {
   );
 }
 
-/** Un plan dañado se quita y la cartera se queda. Uno de antes de «cada…» se completa. */
+/** Un plan dañado se quita y la cartera se queda. Uno de antes de «cada…» o del mes se completa. */
 function clean(portfolio: SavedPortfolio): SavedPortfolio {
   const { plan, ...rest } = portfolio;
   if (plan === undefined || !isPlan(plan)) return rest;
-  const periodic = plan.periodic && { ...plan.periodic, every: plan.periodic.every ?? DEFAULT_EVERY.every, unit: plan.periodic.unit ?? DEFAULT_EVERY.unit };
+  const periodic = plan.periodic && { ...plan.periodic, every: plan.periodic.every ?? DEFAULT_EVERY.every, unit: plan.periodic.unit ?? DEFAULT_EVERY.unit, month: plan.periodic.month ?? 0 };
   return { ...rest, plan: { ...plan, periodic } };
 }
 
